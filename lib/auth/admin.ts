@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-const ADMIN_ROLES = ["super_admin", "admin"];
+const ADMIN_ROLES = ["super_admin", "admin"] as const;
 
 export async function requireAdmin() {
   const supabase = await createClient();
@@ -13,26 +13,41 @@ export async function requireAdmin() {
   } = await supabase.auth.getUser();
 
   if (authError || !user) {
-    redirect("/login");
+    redirect("/login?next=/admin");
   }
 
-  const { data: roles, error: roleError } = await supabase
+  const { data: roleData, error: roleError } = await supabase
     .from("user_roles")
     .select("role")
-    .eq("user_id", user.id)
-    .in("role", ADMIN_ROLES);
+    .eq("user_id", user.id);
 
-  if (roleError || !roles || roles.length === 0) {
+  if (roleError) {
+    console.error("Admin role lookup failed:", {
+      userId: user.id,
+      message: roleError.message,
+      code: roleError.code,
+    });
+
+    throw new Error(
+      "Unable to verify admin permissions. Please check user_roles access."
+    );
+  }
+
+  const roles = (roleData || [])
+    .map((item) => item.role)
+    .filter((role): role is string =>
+      ADMIN_ROLES.includes(role as (typeof ADMIN_ROLES)[number])
+    );
+
+  if (roles.length === 0) {
     redirect("/dashboard");
   }
 
-  const isSuperAdmin = roles.some(
-    (item) => item.role === "super_admin"
-  );
+  const isSuperAdmin = roles.includes("super_admin");
 
   return {
     user,
-    roles: roles.map((item) => item.role),
+    roles,
     isSuperAdmin,
   };
 }
