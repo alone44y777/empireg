@@ -7,9 +7,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const ALLOWED_DURATIONS: Record<string, number> = {
   "24h": 24,
-  "7d": 24 * 7,
-  "30d": 24 * 30,
-  permanent: 24 * 365 * 100,
+  "7d": 168,
+  "30d": 720,
+  permanent: 876000,
 };
 
 async function authorizeTarget(userId: string) {
@@ -25,12 +25,12 @@ async function authorizeTarget(userId: string) {
     .select("role")
     .eq("user_id", userId);
 
-  if (error) throw new Error("Could not verify target user roles.");
+  if (error) throw new Error("Could not verify user roles.");
 
-  const targetRoles = roles?.map((item) => item.role) ?? [];
+  const targetRoles = (roles ?? []).map((item) => item.role);
 
   if (targetRoles.includes("super_admin")) {
-    throw new Error("Super Admin accounts cannot be suspended.");
+    throw new Error("Super Admin accounts are protected.");
   }
 
   if (targetRoles.includes("admin") && !actor.isSuperAdmin) {
@@ -59,6 +59,18 @@ export async function banUser(formData: FormData) {
 
   const { actor, admin } = await authorizeTarget(userId);
 
+  // Mark expired records inactive before checking existing bans.
+  const { error: expiryError } = await admin
+    .from("user_suspensions")
+    .update({ is_active: false })
+    .eq("user_id", userId)
+    .eq("is_active", true)
+    .lte("expires_at", new Date().toISOString());
+
+  if (expiryError) {
+    throw new Error("Could not process expired suspensions.");
+  }
+
   const { data: existing, error: checkError } = await admin
     .from("user_suspensions")
     .select("id")
@@ -67,11 +79,15 @@ export async function banUser(formData: FormData) {
     .limit(1);
 
   if (checkError) throw new Error("Could not check existing suspension.");
-  if (existing && existing.length > 0) {
+
+  if (existing?.length) {
     throw new Error("This user is already suspended.");
   }
 
-  const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000);
+  const expiresAt =
+    duration === "permanent"
+      ? null
+      : new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
 
   const { data: record, error: insertError } = await admin
     .from("user_suspensions")
@@ -79,7 +95,7 @@ export async function banUser(formData: FormData) {
       user_id: userId,
       reason,
       banned_by: actor.user.id,
-      expires_at: duration === "permanent" ? null : expiresAt.toISOString(),
+      expires_at: expiresAt,
       is_active: true,
     })
     .select("id")
@@ -106,7 +122,10 @@ export async function banUser(formData: FormData) {
   revalidatePath("/admin/users");
   revalidatePath("/admin");
 
-  return { success: true, message: "User suspended successfully." };
+  return {
+    success: true,
+    message: "User suspended successfully.",
+  };
 }
 
 export async function unbanUser(formData: FormData) {
@@ -134,11 +153,16 @@ export async function unbanUser(formData: FormData) {
     .eq("is_active", true);
 
   if (updateError) {
-    throw new Error("Account reactivated, but suspension history update failed.");
+    throw new Error(
+      "Account reactivated, but suspension history update failed."
+    );
   }
 
   revalidatePath("/admin/users");
   revalidatePath("/admin");
 
-  return { success: true, message: "User reactivated successfully." };
+  return {
+    success: true,
+    message: "User reactivated successfully.",
+  };
 }
