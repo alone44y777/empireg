@@ -25,6 +25,7 @@ export default async function NewVerificationPage({
   const listingId = params.listing || "";
 
   const supabase = await createClient();
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -52,14 +53,16 @@ export default async function NewVerificationPage({
 
   const adminClient = createAdminClient();
 
-  const { data: listing } = await adminClient
+  const { data: listing, error: listingError } = await adminClient
     .from("listings")
     .select("id, title, status, is_verified")
     .eq("id", listingId)
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (!listing) redirect("/dashboard/verification");
+  if (listingError || !listing) {
+    redirect("/dashboard/verification");
+  }
 
   if (listing.is_verified) {
     redirect("/dashboard/verification");
@@ -69,21 +72,30 @@ export default async function NewVerificationPage({
     redirect("/dashboard/verification?error=listing");
   }
 
-  const { data: pendingRequest } = await adminClient
-    .from("verification_requests")
-    .select("id")
-    .eq("user_id", user.id)
-    .eq("listing_id", listingId)
-    .eq("status", "pending")
-    .limit(1)
-    .maybeSingle();
+  const { data: pendingRequest, error: pendingError } =
+    await adminClient
+      .from("verification_requests")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("listing_id", listingId)
+      .eq("status", "pending")
+      .limit(1)
+      .maybeSingle();
 
-  if (pendingRequest) redirect("/dashboard/verification");
+  if (pendingError) {
+    console.error("Pending request check failed:", pendingError.message);
+    redirect("/dashboard/verification?error=submit");
+  }
+
+  if (pendingRequest) {
+    redirect("/dashboard/verification");
+  }
 
   async function submitVerification(formData: FormData) {
     "use server";
 
     const serverSupabase = await createClient();
+
     const {
       data: { user },
     } = await serverSupabase.auth.getUser();
@@ -96,7 +108,10 @@ export default async function NewVerificationPage({
 
     const details = String(formData.get("details") || "").trim();
 
-    if (!isValidUUID(submittedListingId) || submittedListingId !== listingId) {
+    if (
+      !isValidUUID(submittedListingId) ||
+      submittedListingId !== listingId
+    ) {
       redirect("/dashboard/verification?error=invalid");
     }
 
@@ -108,7 +123,7 @@ export default async function NewVerificationPage({
 
     const db = createAdminClient();
 
-    const { data: ownedListing } = await db
+    const { data: ownedListing, error: ownedListingError } = await db
       .from("listings")
       .select("id, status, is_verified")
       .eq("id", submittedListingId)
@@ -116,6 +131,7 @@ export default async function NewVerificationPage({
       .maybeSingle();
 
     if (
+      ownedListingError ||
       !ownedListing ||
       ownedListing.status !== "approved" ||
       ownedListing.is_verified
@@ -133,13 +149,19 @@ export default async function NewVerificationPage({
       .maybeSingle();
 
     if (checkError) {
-      console.error("Verification duplicate check failed:", checkError.message);
+      console.error(
+        "Verification duplicate check failed:",
+        checkError.message
+      );
+
       redirect(
         `/dashboard/verification/new?listing=${submittedListingId}&error=submit`
       );
     }
 
-    if (existing) redirect("/dashboard/verification");
+    if (existing) {
+      redirect("/dashboard/verification");
+    }
 
     const { error: insertError } = await db
       .from("verification_requests")
@@ -152,7 +174,15 @@ export default async function NewVerificationPage({
       });
 
     if (insertError) {
-      console.error("Verification submission failed:", insertError.message);
+      console.error(
+        "Verification submission failed:",
+        insertError.message
+      );
+
+      if (insertError.code === "23505") {
+        redirect("/dashboard/verification");
+      }
+
       redirect(
         `/dashboard/verification/new?listing=${submittedListingId}&error=submit`
       );
@@ -175,7 +205,8 @@ export default async function NewVerificationPage({
           href="/dashboard/verification"
           className="inline-flex items-center gap-2 text-sm text-purple-300"
         >
-          <ArrowLeft size={16} /> Back to Verification Center
+          <ArrowLeft size={16} />
+          Back to Verification Center
         </Link>
 
         <div className="mt-7 rounded-3xl border border-white/10 bg-white/[0.03] p-6 sm:p-8">
@@ -183,7 +214,9 @@ export default async function NewVerificationPage({
             <ShieldCheck size={30} className="text-blue-400" />
           </div>
 
-          <h1 className="text-2xl font-bold">Apply for Verified Badge</h1>
+          <h1 className="text-2xl font-bold">
+            Apply for Verified Badge
+          </h1>
 
           <p className="mt-3 text-sm leading-7 text-gray-400">
             Provide accurate information so our team can review your
