@@ -1,7 +1,12 @@
 
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { Search, ArrowUpRight, Compass } from "lucide-react";
+import {
+  Search,
+  ArrowUpRight,
+  Compass,
+  ShieldCheck,
+} from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +26,7 @@ export default async function ExplorePage() {
           <Link href="/" className="text-xl font-bold">
             NexGen <span className="text-cyan-400">Community</span>
           </Link>
+
           <Link
             href="/dashboard"
             className="rounded-xl border border-white/15 px-4 py-2 text-sm hover:bg-white/10"
@@ -67,6 +73,7 @@ export default async function ExplorePage() {
                   <img
                     src={item.thumbnail_url}
                     alt=""
+                    loading="lazy"
                     className="mb-4 h-40 w-full rounded-xl object-cover"
                   />
                 ) : (
@@ -75,9 +82,18 @@ export default async function ExplorePage() {
                   </div>
                 )}
 
-                <h2 className="text-xl font-bold">
-                  {item.title || "Untitled Community"}
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-xl font-bold">
+                    {item.title || "Untitled Community"}
+                  </h2>
+
+                  {item.is_verified === true && (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-blue-400/30 bg-blue-400/10 px-2.5 py-1 text-xs font-semibold text-blue-300">
+                      <ShieldCheck size={14} />
+                      Verified
+                    </span>
+                  )}
+                </div>
 
                 <p className="mt-2 line-clamp-3 text-sm text-gray-400">
                   {item.description || "Discover this community on NexGen."}
