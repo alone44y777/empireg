@@ -3,14 +3,12 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Settings,
-  Globe,
-  Megaphone,
-  Wrench,
   ShieldCheck,
 } from "lucide-react";
 
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import SettingsForm from "./settings-form";
 
 export const metadata = {
   title: "Website Settings | NexGen Community",
@@ -39,7 +37,10 @@ export default async function AdminSettingsPage() {
           <p className="mt-3 text-sm text-gray-400">
             Only Super Admin can manage website settings.
           </p>
-          <Link href="/admin" className="mt-6 inline-block text-purple-300">
+          <Link
+            href="/admin"
+            className="mt-6 inline-block text-purple-300"
+          >
             Back to Admin Dashboard
           </Link>
         </div>
@@ -97,84 +98,11 @@ export default async function AdminSettingsPage() {
             Could not load website settings. Please check your database.
           </div>
         ) : (
-          <div className="grid gap-5 md:grid-cols-2">
-            <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-              <div className="mb-4 flex items-center gap-3">
-                <Globe className="text-purple-300" size={22} />
-                <h2 className="text-lg font-semibold">General Settings</h2>
-              </div>
-
-              <p className="text-sm text-gray-400">
-                Current website identity
-              </p>
-
-              <div className="mt-5 space-y-3">
-                <div className="rounded-xl bg-black/20 p-4">
-                  <p className="text-xs text-gray-500">Website Name</p>
-                  <p className="mt-1 font-semibold">
-                    {general.site_name || "NexGen Community"}
-                  </p>
-                </div>
-
-                <div className="rounded-xl bg-black/20 p-4">
-                  <p className="text-xs text-gray-500">Tagline</p>
-                  <p className="mt-1 text-sm text-gray-300">
-                    {general.tagline || "One Platform. Endless Communities."}
-                  </p>
-                </div>
-              </div>
-
-              <p className="mt-4 text-xs text-gray-500">
-                Editing controls will be added in the next step.
-              </p>
-            </section>
-
-            <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-              <div className="mb-4 flex items-center gap-3">
-                <Megaphone className="text-amber-300" size={22} />
-                <h2 className="text-lg font-semibold">Announcement</h2>
-              </div>
-
-              <span className={`rounded-full px-3 py-1 text-xs ${
-                announcement.enabled
-                  ? "bg-green-500/10 text-green-300"
-                  : "bg-gray-500/10 text-gray-400"
-              }`}>
-                {announcement.enabled ? "Enabled" : "Disabled"}
-              </span>
-
-              <p className="mt-4 break-words text-sm text-gray-300">
-                {announcement.message || "No announcement message set."}
-              </p>
-
-              <p className="mt-4 text-xs text-gray-500">
-                Announcement editing will be added in the next step.
-              </p>
-            </section>
-
-            <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:col-span-2">
-              <div className="mb-4 flex items-center gap-3">
-                <Wrench className="text-red-300" size={22} />
-                <h2 className="text-lg font-semibold">Maintenance Mode</h2>
-              </div>
-
-              <span className={`rounded-full px-3 py-1 text-xs ${
-                maintenance.enabled
-                  ? "bg-red-500/10 text-red-300"
-                  : "bg-green-500/10 text-green-300"
-              }`}>
-                {maintenance.enabled ? "Maintenance Enabled" : "Website Online"}
-              </span>
-
-              <p className="mt-4 break-words text-sm text-gray-300">
-                {maintenance.message || "We will be back soon."}
-              </p>
-
-              <p className="mt-4 text-xs text-gray-500">
-                Maintenance controls will be added in the next step.
-              </p>
-            </section>
-          </div>
+          <SettingsForm
+            general={general}
+            announcement={announcement}
+            maintenance={maintenance}
+          />
         )}
 
         <footer className="mt-12 border-t border-white/10 pt-6 text-center text-xs text-gray-600">
@@ -183,5 +111,4 @@ export default async function AdminSettingsPage() {
       </div>
     </main>
   );
-  }
-    
+}
