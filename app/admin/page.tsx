@@ -4,12 +4,11 @@ import {
   ShieldCheck,
   Users,
   Layers,
-  ClipboardList,
-  Settings,
   Activity,
   ArrowRight,
   Crown,
 } from "lucide-react";
+
 import { requireAdmin } from "@/lib/auth/admin";
 
 export const metadata = {
@@ -34,30 +33,23 @@ const adminSections = [
     href: "/admin/categories",
   },
   {
-    title: "Listing Moderation",
-    description: "Review, approve or reject submitted links.",
-    icon: ClipboardList,
-    href: "/admin/listings",
-  },
-  {
-    title: "Website Settings",
-    description: "Manage website information and appearance.",
-    icon: Settings,
-    href: "/admin/settings",
-  },
-  {
     title: "Activity Logs",
     description: "Review administrative activity records.",
     icon: Activity,
     href: "/admin/logs",
+    superAdminOnly: true,
   },
 ];
 
 export default async function AdminPage() {
   const admin = await requireAdmin();
 
+  const visibleSections = adminSections.filter(
+    (section) => !section.superAdminOnly || admin.isSuperAdmin
+  );
+
   return (
-    <main className="min-h-screen bg-[#080b14] text-white px-4 py-8 sm:px-8">
+    <main className="min-h-screen bg-[#080b14] px-4 py-8 text-white sm:px-8">
       <div className="mx-auto max-w-6xl">
         <header className="mb-10 flex flex-wrap items-center justify-between gap-4">
           <Link
@@ -110,7 +102,7 @@ export default async function AdminPage() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {adminSections.map((section) => {
+          {visibleSections.map((section) => {
             const Icon = section.icon;
 
             return (
