@@ -40,6 +40,29 @@ async function authorizeTarget(userId: string) {
   return { actor, admin };
 }
 
+async function writeAdminLog(
+  admin: ReturnType<typeof createAdminClient>,
+  adminId: string,
+  action: string,
+  targetId: string,
+  details: Record<string, unknown>
+) {
+  const { error } = await admin.from("admin_logs").insert({
+    admin_id: adminId,
+    action,
+    target_type: "user",
+    target_id: targetId,
+    details,
+  });
+
+  if (error) {
+    console.error("Admin log insert failed:", error.message);
+    return false;
+  }
+
+  return true;
+}
+
 export async function banUser(formData: FormData) {
   const userId = String(formData.get("user_id") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
@@ -59,7 +82,6 @@ export async function banUser(formData: FormData) {
 
   const { actor, admin } = await authorizeTarget(userId);
 
-  // Mark expired records inactive before checking existing bans.
   const { error: expiryError } = await admin
     .from("user_suspensions")
     .update({ is_active: false })
@@ -79,10 +101,7 @@ export async function banUser(formData: FormData) {
     .limit(1);
 
   if (checkError) throw new Error("Could not check existing suspension.");
-
-  if (existing?.length) {
-    throw new Error("This user is already suspended.");
-  }
+  if (existing?.length) throw new Error("User is already suspended.");
 
   const expiresAt =
     duration === "permanent"
@@ -119,12 +138,27 @@ export async function banUser(formData: FormData) {
     throw new Error("Supabase could not suspend this account.");
   }
 
+  const logged = await writeAdminLog(
+    admin,
+    actor.user.id,
+    "USER_BANNED",
+    userId,
+    {
+      reason,
+      duration,
+      expires_at: expiresAt,
+      suspension_id: record.id,
+    }
+  );
+
   revalidatePath("/admin/users");
   revalidatePath("/admin");
 
   return {
     success: true,
-    message: "User suspended successfully.",
+    message: logged
+      ? "User suspended and activity logged."
+      : "User suspended, but activity log could not be saved.",
   };
 }
 
@@ -135,7 +169,7 @@ export async function unbanUser(formData: FormData) {
     throw new Error("Invalid user ID.");
   }
 
-  const { admin } = await authorizeTarget(userId);
+  const { actor, admin } = await authorizeTarget(userId);
 
   const { error: unbanError } =
     await admin.auth.admin.updateUserById(userId, {
@@ -152,17 +186,25 @@ export async function unbanUser(formData: FormData) {
     .eq("user_id", userId)
     .eq("is_active", true);
 
-  if (updateError) {
-    throw new Error(
-      "Account reactivated, but suspension history update failed."
-    );
-  }
+  const logged = await writeAdminLog(
+    admin,
+    actor.user.id,
+    "USER_UNBANNED",
+    userId,
+    {
+      suspension_history_updated: !updateError,
+    }
+  );
 
   revalidatePath("/admin/users");
   revalidatePath("/admin");
 
   return {
     success: true,
-    message: "User reactivated successfully.",
+    message: updateError
+      ? "Account reactivated, but suspension history needs attention."
+      : logged
+        ? "User reactivated and activity logged."
+        : "User reactivated, but activity log could not be saved.",
   };
 }
