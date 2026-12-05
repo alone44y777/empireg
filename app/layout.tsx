@@ -1,4 +1,6 @@
-import type { Metadata } from "next";
+
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
@@ -45,8 +47,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "NexGen Community",
-    description:
-      "One Platform. Endless Communities.",
+    description: "One Platform. Endless Communities.",
     images: ["https://files.catbox.moe/fdkpf4.jpg"],
   },
 
@@ -59,3 +60,21 @@ export const metadata: Metadata = {
     },
   },
 };
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#080b14",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}
