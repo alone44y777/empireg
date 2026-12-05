@@ -1,3 +1,4 @@
+
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -7,8 +8,9 @@ import {
   UserCircle,
 } from "lucide-react";
 
-import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/auth/admin";
+import { createAdminClient } from "@/lib/supabase/admin";
+import UserActions from "./user-actions";
 
 export const metadata = {
   title: "User Management | NexGen Community",
@@ -20,7 +22,7 @@ export const metadata = {
 
 export default async function AdminUsersPage() {
   const admin = await requireAdmin();
-  const supabase = await createClient();
+  const supabase = createAdminClient();
 
   const { data: profiles, error } = await supabase
     .from("profiles")
@@ -28,25 +30,44 @@ export default async function AdminUsersPage() {
     .order("created_at", { ascending: false })
     .limit(100);
 
-  let roleMap: Record<string, string[]> = {};
+  const { data: roles, error: rolesError } = await supabase
+    .from("user_roles")
+    .select("user_id, role");
 
-  if (admin.isSuperAdmin) {
-    const { data: roles } = await supabase
-      .from("user_roles")
-      .select("user_id, role");
+  const { data: suspensions, error: suspensionError } = await supabase
+    .from("user_suspensions")
+    .select("user_id, reason, expires_at, is_active, created_at")
+    .eq("is_active", true)
+    .order("created_at", { ascending: false });
 
-    roleMap = (roles ?? []).reduce(
-      (result, item) => {
-        if (!result[item.user_id]) {
-          result[item.user_id] = [];
-        }
+  const roleMap: Record<string, string[]> = {};
 
-        result[item.user_id].push(item.role);
-        return result;
-      },
-      {} as Record<string, string[]>
-    );
-  }
+  (roles ?? []).forEach((item) => {
+    if (!roleMap[item.user_id]) {
+      roleMap[item.user_id] = [];
+    }
+
+    roleMap[item.user_id].push(item.role);
+  });
+
+  const now = Date.now();
+  const suspensionMap: Record<
+    string,
+    { reason: string; expiresAt: string | null }
+  > = {};
+
+  (suspensions ?? []).forEach((item) => {
+    const notExpired =
+      !item.expires_at ||
+      new Date(item.expires_at).getTime() > now;
+
+    if (notExpired && !suspensionMap[item.user_id]) {
+      suspensionMap[item.user_id] = {
+        reason: item.reason,
+        expiresAt: item.expires_at,
+      };
+    }
+  });
 
   return (
     <main className="min-h-screen bg-[#080b14] px-4 py-8 text-white sm:px-8">
@@ -70,7 +91,7 @@ export default async function AdminUsersPage() {
           </h1>
 
           <p className="mt-2 text-sm text-gray-400">
-            View and monitor NexGen Community members.
+            View, monitor, suspend and reactivate members.
           </p>
 
           <div className="mt-5 flex flex-wrap gap-3 text-sm">
@@ -81,32 +102,41 @@ export default async function AdminUsersPage() {
             <span className="rounded-lg border border-purple-500/20 bg-purple-500/10 px-3 py-2 text-purple-300">
               {admin.isSuperAdmin ? "Super Admin View" : "Admin View"}
             </span>
+
+            <span className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-red-300">
+              Suspended: {Object.keys(suspensionMap).length}
+            </span>
           </div>
         </header>
 
-        <section>
-          <h2 className="mb-4 text-xl font-semibold">
-            Registered Members
-          </h2>
+        {error || rolesError || suspensionError ? (
+          <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-5 text-sm text-red-300">
+            Unable to load user management data. Check database tables and permissions.
+          </div>
+        ) : !profiles?.length ? (
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-8 text-center">
+            <UserCircle
+              size={40}
+              className="mx-auto mb-3 text-gray-500"
+            />
+            <p className="text-gray-400">
+              No registered members found.
+            </p>
+          </div>
+        ) : (
+          <section>
+            <h2 className="mb-4 text-xl font-semibold">
+              Registered Members
+            </h2>
 
-          {error ? (
-            <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-5 text-sm text-red-300">
-              Unable to load members. Please check profiles table permissions.
-            </div>
-          ) : !profiles?.length ? (
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-8 text-center">
-              <UserCircle
-                size={40}
-                className="mx-auto mb-3 text-gray-500"
-              />
-              <p className="text-gray-400">
-                No registered members found.
-              </p>
-            </div>
-          ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {profiles.map((profile) => {
-                const roles = roleMap[profile.id] ?? [];
+                const userRoles = roleMap[profile.id] ?? [];
+                const isSuperAdmin =
+                  userRoles.includes("super_admin");
+
+                const suspension = suspensionMap[profile.id];
+                const isBanned = Boolean(suspension);
 
                 return (
                   <article
@@ -135,6 +165,16 @@ export default async function AdminUsersPage() {
                         <p className="mt-1 break-all text-sm text-gray-400">
                           @{profile.username || "no-username"}
                         </p>
+
+                        <span
+                          className={`mt-2 inline-block rounded-full px-3 py-1 text-xs ${
+                            isBanned
+                              ? "bg-red-500/10 text-red-300"
+                              : "bg-green-500/10 text-green-300"
+                          }`}
+                        >
+                          {isBanned ? "Suspended" : "Active"}
+                        </span>
                       </div>
                     </div>
 
@@ -163,8 +203,8 @@ export default async function AdminUsersPage() {
 
                     {admin.isSuperAdmin && (
                       <div className="mt-4 flex flex-wrap gap-2">
-                        {roles.length ? (
-                          roles.map((role) => (
+                        {userRoles.length ? (
+                          userRoles.map((role) => (
                             <span
                               key={role}
                               className="inline-flex items-center gap-1 rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs text-amber-300"
@@ -184,12 +224,36 @@ export default async function AdminUsersPage() {
                         )}
                       </div>
                     )}
+
+                    {suspension && (
+                      <div className="mt-4 rounded-xl border border-red-500/20 bg-red-500/5 p-3">
+                        <p className="text-xs font-semibold text-red-300">
+                          Suspension Reason
+                        </p>
+                        <p className="mt-1 break-words text-sm text-gray-300">
+                          {suspension.reason}
+                        </p>
+                        <p className="mt-2 text-xs text-gray-500">
+                          {suspension.expiresAt
+                            ? `Expires: ${new Date(suspension.expiresAt).toLocaleString("en-PK")}`
+                            : "Permanent suspension"}
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="mt-5 border-t border-white/10 pt-4">
+                      <UserActions
+                        userId={profile.id}
+                        isBanned={isBanned}
+                        isSuperAdmin={isSuperAdmin}
+                      />
+                    </div>
                   </article>
                 );
               })}
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         <footer className="mt-12 border-t border-white/10 pt-6 text-center text-xs text-gray-600">
           POWERED BY EMPIRE TECH ZONE
@@ -198,3 +262,4 @@ export default async function AdminUsersPage() {
     </main>
   );
     }
+    
