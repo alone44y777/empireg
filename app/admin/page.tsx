@@ -9,6 +9,7 @@ import {
   Crown,
   ClipboardList,
   Settings,
+  BadgeCheck,
 } from "lucide-react";
 
 import { requireAdmin } from "@/lib/auth/admin";
@@ -39,6 +40,12 @@ const adminSections = [
     description: "Review, approve and reject community submissions.",
     icon: ClipboardList,
     href: "/admin/listings",
+  },
+  {
+    title: "Verification Management",
+    description: "Review verification requests and award verified badges.",
+    icon: BadgeCheck,
+    href: "/admin/verification",
   },
   {
     title: "Activity Logs",
