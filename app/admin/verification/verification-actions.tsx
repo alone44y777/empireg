@@ -21,11 +21,13 @@ export default function VerificationActions({ requestId }: Props) {
   const [success, setSuccess] = useState("");
 
   function handleApprove() {
-    const confirmed = window.confirm(
-      "Approve this verification request and activate its badge?"
-    );
-
-    if (!confirmed) return;
+    if (
+      !window.confirm(
+        "Approve this verification request and activate its badge?"
+      )
+    ) {
+      return;
+    }
 
     setError("");
     setSuccess("");
@@ -44,17 +46,23 @@ export default function VerificationActions({ requestId }: Props) {
   }
 
   function handleReject() {
+    const cleanReason = reason.trim();
+
     setError("");
     setSuccess("");
 
-    if (reason.trim().length < 3) {
-      setError("Please enter a rejection reason.");
+    if (cleanReason.length < 3 || cleanReason.length > 500) {
+      setError("Reason must be 3–500 characters.");
       return;
     }
 
     startTransition(async () => {
       try {
-        const result = await rejectVerification(requestId, reason);
+        const result = await rejectVerification(
+          requestId,
+          cleanReason
+        );
+
         setSuccess(result.message);
         setReason("");
         router.refresh();
@@ -104,7 +112,11 @@ export default function VerificationActions({ requestId }: Props) {
         <button
           type="button"
           onClick={handleReject}
-          disabled={isPending || reason.trim().length < 3}
+          disabled={
+            isPending ||
+            reason.trim().length < 3 ||
+            reason.trim().length > 500
+          }
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600/15 px-5 py-3 text-sm font-semibold text-red-300 hover:bg-red-600/25 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <XCircle size={17} />
@@ -125,4 +137,4 @@ export default function VerificationActions({ requestId }: Props) {
       )}
     </div>
   );
-        }
+}
