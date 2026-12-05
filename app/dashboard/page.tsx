@@ -3,9 +3,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
-  LayoutDashboard, Link2, User, Heart,
-  Bell, Settings, Plus, Globe, ShieldCheck,
-  LogOut, ArrowUpRight
+  Link2, User, Heart,
+  Bell, Plus, Globe, ShieldCheck,
+  ArrowUpRight, BadgeCheck
 } from "lucide-react";
 
 export default async function DashboardPage() {
@@ -25,6 +25,7 @@ export default async function DashboardPage() {
     { title: "Favorites", value: "Saved Items", icon: Heart, href: "/dashboard/favorites" },
     { title: "Notifications", value: "Stay Updated", icon: Bell, href: "/dashboard/notifications" },
     { title: "My Profile", value: "Edit Profile", icon: User, href: "/dashboard/profile" },
+    { title: "Verification Center", value: "Request Verified Badge", icon: BadgeCheck, href: "/dashboard/verification" },
   ];
 
   return (
@@ -58,12 +59,6 @@ export default async function DashboardPage() {
           gap:7px;
           font-size:13px;
           margin-top:20px;
-        }
-        .dash-nav {
-          display:flex;
-          gap:20px;
-          flex-wrap:wrap;
-          align-items:center;
         }
         @media(max-width:750px) {
           .dash-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -165,5 +160,4 @@ export default async function DashboardPage() {
       </footer>
     </main>
   );
-         }
-     
+}
