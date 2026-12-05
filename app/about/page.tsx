@@ -1,167 +1,181 @@
 
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import {
-  Globe,
-  Users,
-  ShieldCheck,
-  Sparkles,
-  ArrowLeft,
-  Compass,
-  Rocket,
+  ArrowLeft, Globe, Users, ShieldCheck, Sparkles,
+  Mail, Send, Copy, Check, Compass, Rocket
 } from "lucide-react";
 
-const features = [
-  {
-    icon: Globe,
-    title: "Discover Communities",
-    description:
-      "Explore WhatsApp, Telegram, Discord communities and useful websites in one place.",
-  },
-  {
-    icon: Users,
-    title: "Build Connections",
-    description:
-      "Find people, communities and resources that match your interests.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Reviewed Listings",
-    description:
-      "Listings are submitted for review before appearing publicly.",
-  },
-  {
-    icon: Sparkles,
-    title: "Useful Resources",
-    description:
-      "Discover AI tools, developer resources, education and technology platforms.",
-  },
-];
-
 export default function AboutPage() {
+  const [copied, setCopied] = useState(false);
+
+  async function copyTelegram() {
+    try {
+      await navigator.clipboard.writeText("@Username_0786");
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      alert("Please copy @Username_0786 manually.");
+    }
+  }
+
+  const features = [
+    {
+      icon: Globe,
+      title: "Discover Communities",
+      description: "Find WhatsApp, Telegram, Discord communities and useful websites in one place."
+    },
+    {
+      icon: Users,
+      title: "Share Your Community",
+      description: "Create an account and submit your own groups, channels, servers and websites."
+    },
+    {
+      icon: ShieldCheck,
+      title: "Organized Platform",
+      description: "Listings go through a review process to help maintain a useful community directory."
+    },
+    {
+      icon: Rocket,
+      title: "Manage Your Listings",
+      description: "Manage your submitted links and keep your community information updated."
+    }
+  ];
+
   return (
-    <main className="min-h-screen bg-[#080b14] text-white">
-      <header className="border-b border-white/10 px-5 py-5">
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
-          <Link href="/" className="text-xl font-black">
-            NexGen <span className="text-cyan-400">Community</span>
-          </Link>
+    <main className="min-h-screen bg-[#080b14] text-white px-5 py-10">
+      <div className="max-w-5xl mx-auto">
 
-          <Link
-            href="/explore"
-            className="rounded-xl border border-white/10 px-4 py-2 text-sm hover:border-cyan-400"
-          >
-            Explore
-          </Link>
-        </div>
-      </header>
+        <Link href="/" className="inline-flex items-center gap-2 text-gray-400 hover:text-white mb-10">
+          <ArrowLeft size={18} /> Back to Home
+        </Link>
 
-      <section className="mx-auto max-w-6xl px-5 py-20 text-center">
-        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-400/10 px-4 py-2 text-sm text-cyan-300">
-          <Sparkles size={16} />
-          About Our Platform
-        </div>
+        <section className="relative overflow-hidden rounded-3xl border border-purple-400/20 bg-gradient-to-br from-purple-900/30 via-[#101525] to-[#080b14] p-8 md:p-14">
+          <div className="absolute -top-20 -right-20 w-72 h-72 bg-purple-500/20 blur-[100px] rounded-full" />
 
-        <h1 className="text-4xl font-black leading-tight md:text-6xl">
-          One Platform.
-          <br />
-          <span className="text-cyan-400">
-            Endless Communities.
-          </span>
-        </h1>
+          <div className="relative">
+            <div className="w-16 h-16 rounded-2xl bg-purple-500/20 flex items-center justify-center mb-7">
+              <Compass size={34} className="text-purple-400" />
+            </div>
 
-        <p className="mx-auto mt-6 max-w-2xl text-base leading-8 text-gray-400">
-          NexGen Community is a discovery platform designed to bring
-          communities, websites, technology tools and useful resources
-          together in one place.
-        </p>
+            <p className="text-purple-400 text-xs font-bold tracking-[4px] mb-4">
+              WHO WE ARE
+            </p>
 
-        <div className="mt-9 flex flex-wrap justify-center gap-4">
-          <Link
-            href="/explore"
-            className="inline-flex items-center gap-2 rounded-xl bg-cyan-400 px-6 py-3 font-bold text-black hover:bg-cyan-300"
-          >
-            <Compass size={18} />
-            Explore Communities
-          </Link>
+            <h1 className="text-4xl md:text-6xl font-bold leading-tight mb-6">
+              About <span className="text-purple-400">NexGen</span>
+              <br /> Community
+            </h1>
 
-          <Link
-            href="/register"
-            className="rounded-xl border border-white/15 px-6 py-3 font-semibold hover:border-cyan-400"
-          >
-            Join NexGen
-          </Link>
-        </div>
-      </section>
+            <p className="text-gray-300 text-base md:text-lg leading-8 max-w-3xl">
+              NexGen Community is a digital platform created to bring
+              online communities, useful websites and digital resources
+              together in one place. We aim to make discovering and
+              sharing online communities simple and accessible for everyone.
+            </p>
 
-      <section className="mx-auto max-w-6xl px-5 pb-20">
-        <div className="mb-10 text-center">
-          <h2 className="text-3xl font-black">
-            What Makes Us <span className="text-cyan-400">Different?</span>
-          </h2>
-          <p className="mt-3 text-gray-400">
-            Everything you need to discover and share useful resources.
+            <div className="mt-8 inline-flex items-center gap-2 rounded-full border border-purple-400/30 bg-purple-500/10 px-5 py-3 text-purple-300 text-sm">
+              <Sparkles size={17} />
+              One Platform. Endless Communities.
+            </div>
+          </div>
+        </section>
+
+        <section className="mt-14">
+          <p className="text-purple-400 text-xs font-bold tracking-[3px] mb-3">
+            OUR PURPOSE
           </p>
-        </div>
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          {features.map((feature) => {
-            const Icon = feature.icon;
+          <h2 className="text-3xl font-bold mb-5">
+            Why We <span className="text-purple-400">Exist</span>
+          </h2>
 
-            return (
-              <article
-                key={feature.title}
-                className="rounded-2xl border border-white/10 bg-white/[0.04] p-7 transition hover:-translate-y-1 hover:border-cyan-400/40"
-              >
-                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300">
-                  <Icon size={25} />
+          <p className="text-gray-400 leading-8 text-base md:text-lg">
+            The internet contains millions of communities, but finding
+            the right one can be difficult. Our purpose is to organize
+            these communities into a single platform where people can
+            discover, share and connect with groups that match their
+            interests. We want to build a space where knowledge,
+            opportunities and useful digital resources are easier to find.
+          </p>
+        </section>
+
+        <section className="mt-14">
+          <p className="text-purple-400 text-xs font-bold tracking-[3px] mb-3">
+            WHAT YOU CAN DO
+          </p>
+
+          <h2 className="text-3xl font-bold mb-8">
+            Explore Our <span className="text-purple-400">Platform</span>
+          </h2>
+
+          <div className="grid sm:grid-cols-2 gap-5">
+            {features.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.title} className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 hover:border-purple-400/40 transition">
+                  <Icon size={30} className="text-purple-400 mb-5" />
+                  <h3 className="text-lg font-bold mb-3">{item.title}</h3>
+                  <p className="text-gray-400 text-sm leading-7">{item.description}</p>
                 </div>
+              );
+            })}
+          </div>
+        </section>
 
-                <h3 className="text-xl font-bold">
-                  {feature.title}
-                </h3>
+        <section className="mt-14 rounded-3xl border border-purple-400/20 bg-purple-500/[0.06] p-8 md:p-10">
+          <h2 className="text-3xl font-bold mb-4">
+            Our <span className="text-purple-400">Vision</span>
+          </h2>
+          <p className="text-gray-300 leading-8">
+            We envision a connected digital world where everyone can
+            easily find valuable communities, share their work and
+            discover new opportunities. NexGen Community is built
+            around connection, discovery and collaboration.
+          </p>
 
-                <p className="mt-3 leading-7 text-gray-400">
-                  {feature.description}
-                </p>
-              </article>
-            );
-          })}
-        </div>
-      </section>
+          <Link href="/explore" className="inline-flex items-center gap-2 mt-7 rounded-xl bg-purple-600 hover:bg-purple-500 px-6 py-3 font-semibold transition">
+            Explore Communities <Globe size={18} />
+          </Link>
+        </section>
 
-      <section className="mx-5 mb-16 rounded-3xl border border-cyan-400/20 bg-gradient-to-br from-cyan-500/10 to-purple-500/10 px-6 py-12 text-center md:mx-auto md:max-w-6xl">
-        <Rocket className="mx-auto mb-5 text-cyan-300" size={38} />
+        <section className="mt-14 rounded-3xl border border-white/10 bg-white/[0.04] p-8">
+          <h2 className="text-2xl font-bold mb-7">
+            Contact <span className="text-purple-400">Us</span>
+          </h2>
 
-        <h2 className="text-3xl font-black">
-          Be Part of the <span className="text-cyan-400">Next Generation</span>
-        </h2>
+          <a href="mailto:darkempire314@gmail.com" className="flex items-center gap-4 p-4 rounded-2xl border border-white/10 mb-4 hover:border-purple-400/40">
+            <Mail className="text-purple-400" size={25} />
+            <div>
+              <p className="text-gray-400 text-xs mb-1">Email Address</p>
+              <p className="text-sm break-all">darkempire314@gmail.com</p>
+            </div>
+          </a>
 
-        <p className="mx-auto mt-4 max-w-xl text-gray-400">
-          Share your community, discover new opportunities and grow
-          with the NexGen Community platform.
-        </p>
+          <div className="flex items-center gap-3 p-4 rounded-2xl border border-white/10">
+            <Send className="text-blue-400 shrink-0" size={25} />
+            <div className="flex-1 min-w-0">
+              <p className="text-gray-400 text-xs mb-1">Telegram Username</p>
+              <p className="text-sm">@Username_0786</p>
+            </div>
 
-        <Link
-          href="/register"
-          className="mt-7 inline-block rounded-xl bg-cyan-400 px-6 py-3 font-bold text-black hover:bg-cyan-300"
-        >
-          Get Started
-        </Link>
-      </section>
+            <button onClick={copyTelegram} className="flex items-center gap-2 rounded-xl bg-purple-500/20 px-3 py-2 text-purple-300 text-xs">
+              {copied ? <Check size={16} /> : <Copy size={16} />}
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+        </section>
 
-      <footer className="border-t border-white/10 px-5 py-7 text-center">
-        <Link
-          href="/"
-          className="mb-3 inline-flex items-center gap-2 text-sm text-gray-400 hover:text-cyan-300"
-        >
-          <ArrowLeft size={15} />
-          Back to Home
-        </Link>
+        <footer className="text-center border-t border-white/10 mt-14 pt-8">
+          <p className="text-gray-500 text-xs tracking-[3px]">POWERED BY</p>
+          <p className="text-purple-400 font-bold tracking-[3px] mt-2">
+            EMPIRE TECH ZONE
+          </p>
+        </footer>
 
-        <p className="mt-3 text-xs tracking-widest text-gray-500">
-          POWERED BY EMPIRE TECH ZONE
-        </p>
-      </footer>
+      </div>
     </main>
   );
 }
