@@ -1,6 +1,5 @@
 
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import {
   ShieldCheck,
   Clock,
@@ -9,6 +8,7 @@ import {
 } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import VerificationActions from "./verification-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -24,9 +24,7 @@ type VerificationRequest = {
 };
 
 export default async function AdminVerificationPage() {
-  const admin = await requireAdmin();
-
-  if (!admin) redirect("/login");
+  await requireAdmin();
 
   const supabase = createAdminClient();
 
@@ -45,6 +43,7 @@ export default async function AdminVerificationPage() {
   const requestList = (requests || []) as VerificationRequest[];
 
   const userIds = [...new Set(requestList.map((item) => item.user_id))];
+
   const listingIds = [
     ...new Set(
       requestList
@@ -53,20 +52,19 @@ export default async function AdminVerificationPage() {
     ),
   ];
 
-  const [{ data: profiles }, { data: listings }] = await Promise.all([
-    userIds.length
-      ? supabase
-          .from("profiles")
-          .select("id, full_name, username")
-          .in("id", userIds)
-      : Promise.resolve({ data: [] }),
-    listingIds.length
-      ? supabase
-          .from("listings")
-          .select("id, title, url")
-          .in("id", listingIds)
-      : Promise.resolve({ data: [] }),
-  ]);
+  const { data: profiles } = userIds.length
+    ? await supabase
+        .from("profiles")
+        .select("id, full_name, username")
+        .in("id", userIds)
+    : { data: [] };
+
+  const { data: listings } = listingIds.length
+    ? await supabase
+        .from("listings")
+        .select("id, title, url")
+        .in("id", listingIds)
+    : { data: [] };
 
   const profileMap = new Map(
     (profiles || []).map((profile) => [profile.id, profile])
@@ -114,10 +112,7 @@ export default async function AdminVerificationPage() {
         <div className="mt-8 space-y-4">
           {!requestList.length ? (
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-10 text-center">
-              <ShieldCheck
-                size={38}
-                className="mx-auto text-gray-500"
-              />
+              <ShieldCheck size={38} className="mx-auto text-gray-500" />
               <h2 className="mt-4 font-semibold">
                 No verification requests
               </h2>
@@ -185,9 +180,14 @@ export default async function AdminVerificationPage() {
                   </div>
 
                   {listing?.url && (
-                    <p className="mt-3 break-all text-sm text-blue-300">
-                      Listing URL: {listing.url}
-                    </p>
+                    <a
+                      href={listing.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-block break-all text-sm text-blue-300 hover:underline"
+                    >
+                      Open listing
+                    </a>
                   )}
 
                   <div className="mt-4 rounded-xl border border-white/10 bg-black/20 p-4">
@@ -205,21 +205,21 @@ export default async function AdminVerificationPage() {
                     </p>
                   )}
 
-                  {status === "pending" && (
-                    <div className="mt-5 flex items-center gap-2 text-xs text-amber-300">
-                      <Clock size={15} />
-                      Waiting for admin review
-                    </div>
-                  )}
+                  {status === "pending" ? (
+                    <>
+                      <div className="mt-5 flex items-center gap-2 text-xs text-amber-300">
+                        <Clock size={15} />
+                        Waiting for admin review
+                      </div>
 
-                  {status === "approved" && (
+                      <VerificationActions requestId={request.id} />
+                    </>
+                  ) : status === "approved" ? (
                     <div className="mt-5 flex items-center gap-2 text-xs text-green-300">
                       <CheckCircle2 size={15} />
-                      Approved
+                      Approved and verified
                     </div>
-                  )}
-
-                  {status === "rejected" && (
+                  ) : (
                     <div className="mt-5 flex items-center gap-2 text-xs text-red-300">
                       <XCircle size={15} />
                       Rejected
