@@ -1,6 +1,7 @@
 
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import AnnouncementBanner from "./announcement-banner";
 
 export const metadata: Metadata = {
   title: {
@@ -74,7 +75,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <AnnouncementBanner />
+        {children}
+      </body>
     </html>
   );
 }
