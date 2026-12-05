@@ -65,6 +65,10 @@ export default async function NewVerificationPage({
     redirect("/dashboard/verification");
   }
 
+  if (listing.status !== "approved") {
+    redirect("/dashboard/verification?error=listing");
+  }
+
   const { data: pendingRequest } = await adminClient
     .from("verification_requests")
     .select("id")
@@ -92,13 +96,14 @@ export default async function NewVerificationPage({
 
     const details = String(formData.get("details") || "").trim();
 
-    if (!isValidUUID(submittedListingId)) {
+    if (!isValidUUID(submittedListingId) || submittedListingId !== listingId) {
       redirect("/dashboard/verification?error=invalid");
     }
 
     if (details.length < 20 || details.length > 1000) {
-      redirect("/dashboard/verification/new?listing=" +
-        submittedListingId + "&error=details");
+      redirect(
+        `/dashboard/verification/new?listing=${submittedListingId}&error=details`
+      );
     }
 
     const db = createAdminClient();
@@ -110,11 +115,15 @@ export default async function NewVerificationPage({
       .eq("user_id", user.id)
       .maybeSingle();
 
-    if (!ownedListing || ownedListing.status !== "approved" || ownedListing.is_verified) {
+    if (
+      !ownedListing ||
+      ownedListing.status !== "approved" ||
+      ownedListing.is_verified
+    ) {
       redirect("/dashboard/verification?error=listing");
     }
 
-    const { data: existing } = await db
+    const { data: existing, error: checkError } = await db
       .from("verification_requests")
       .select("id")
       .eq("user_id", user.id)
@@ -123,9 +132,16 @@ export default async function NewVerificationPage({
       .limit(1)
       .maybeSingle();
 
+    if (checkError) {
+      console.error("Verification duplicate check failed:", checkError.message);
+      redirect(
+        `/dashboard/verification/new?listing=${submittedListingId}&error=submit`
+      );
+    }
+
     if (existing) redirect("/dashboard/verification");
 
-    const { error } = await db
+    const { error: insertError } = await db
       .from("verification_requests")
       .insert({
         user_id: user.id,
@@ -135,10 +151,11 @@ export default async function NewVerificationPage({
         status: "pending",
       });
 
-    if (error) {
-      console.error("Verification submission failed:", error.message);
-      redirect("/dashboard/verification/new?listing=" +
-        submittedListingId + "&error=submit");
+    if (insertError) {
+      console.error("Verification submission failed:", insertError.message);
+      redirect(
+        `/dashboard/verification/new?listing=${submittedListingId}&error=submit`
+      );
     }
 
     redirect("/dashboard/verification?submitted=1");
@@ -147,6 +164,8 @@ export default async function NewVerificationPage({
   const errorMessages: Record<string, string> = {
     details: "Details must be between 20 and 1000 characters.",
     submit: "Request could not be submitted. Please try again.",
+    invalid: "Invalid listing. Please select your own listing.",
+    listing: "Only approved and unverified listings can request a badge.",
   };
 
   return (
@@ -185,50 +204,44 @@ export default async function NewVerificationPage({
             </p>
           )}
 
-          {listing.status !== "approved" ? (
-            <p className="mt-6 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-200">
-              Your listing must be approved before you can request verification.
-            </p>
-          ) : (
-            <form action={submitVerification} className="mt-7 space-y-5">
-              <input
-                type="hidden"
-                name="listing_id"
-                value={listing.id}
+          <form action={submitVerification} className="mt-7 space-y-5">
+            <input
+              type="hidden"
+              name="listing_id"
+              value={listing.id}
+            />
+
+            <div>
+              <label
+                htmlFor="details"
+                className="mb-2 block text-sm font-medium"
+              >
+                Why should this listing be verified?
+              </label>
+
+              <textarea
+                id="details"
+                name="details"
+                required
+                minLength={20}
+                maxLength={1000}
+                rows={7}
+                placeholder="Explain who owns this community, how users can verify its authenticity, and provide relevant public evidence or official links..."
+                className="w-full rounded-xl border border-white/10 bg-black/30 p-4 text-sm text-white outline-none transition focus:border-purple-400"
               />
 
-              <div>
-                <label
-                  htmlFor="details"
-                  className="mb-2 block text-sm font-medium"
-                >
-                  Why should this listing be verified?
-                </label>
+              <p className="mt-2 text-xs text-gray-500">
+                20–1000 characters. Do not include passwords or private information.
+              </p>
+            </div>
 
-                <textarea
-                  id="details"
-                  name="details"
-                  required
-                  minLength={20}
-                  maxLength={1000}
-                  rows={7}
-                  placeholder="Explain who owns this community, how users can verify its authenticity, and provide relevant public evidence or official links..."
-                  className="w-full rounded-xl border border-white/10 bg-black/30 p-4 text-sm text-white outline-none transition focus:border-purple-400"
-                />
-
-                <p className="mt-2 text-xs text-gray-500">
-                  20–1000 characters. Do not include passwords or private information.
-                </p>
-              </div>
-
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-purple-600 px-5 py-3.5 text-sm font-semibold transition hover:bg-purple-500"
-              >
-                Submit Verification Request
-              </button>
-            </form>
-          )}
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-purple-600 px-5 py-3.5 text-sm font-semibold transition hover:bg-purple-500"
+            >
+              Submit Verification Request
+            </button>
+          </form>
         </div>
       </div>
     </main>
