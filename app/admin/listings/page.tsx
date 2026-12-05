@@ -12,6 +12,7 @@ import {
 
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import ListingActions from "./listing-actions";
 
 export const metadata = {
   title: "Listing Moderation | NexGen Community",
@@ -142,6 +143,8 @@ export default async function AdminListingsPage() {
                           </span>
                         )}
                       </div>
+
+                      <ListingActions listingId={item.id} />
                     </article>
                   ))}
                 </div>
@@ -201,5 +204,4 @@ export default async function AdminListingsPage() {
       </div>
     </main>
   );
-            }
-    
+         }
