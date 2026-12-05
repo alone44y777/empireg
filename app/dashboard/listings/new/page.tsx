@@ -7,31 +7,48 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { ArrowLeft, Send, Link as LinkIcon } from "lucide-react";
 
+type Category = {
+  id: string;
+  name: string;
+};
+
 export default function NewListingPage() {
   const supabase = createClient();
   const router = useRouter();
 
-  const [categories, setCategories] = useState<any[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [description, setDescription] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [thumbnail, setThumbnail] = useState("");
   const [loading, setLoading] = useState(false);
+  const [categoryLoading, setCategoryLoading] = useState(true);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
     async function loadCategories() {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("categories")
         .select("id, name")
+        .eq("is_active", true)
         .order("name");
 
-      if (data) setCategories(data);
+      if (error) {
+        console.error("Category loading error:", error);
+        setMessage("Category loading failed: " + error.message);
+      } else {
+        setCategories(data || []);
+        if (!data || data.length === 0) {
+          setMessage("No active categories found.");
+        }
+      }
+
+      setCategoryLoading(false);
     }
 
     loadCategories();
-  }, []);
+  }, [supabase]);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -57,9 +74,11 @@ export default function NewListingPage() {
 
     setLoading(true);
 
-    const { data: authData } = await supabase.auth.getUser();
+    const { data: authData, error: authError } =
+      await supabase.auth.getUser();
 
-    if (!authData.user) {
+    if (authError || !authData.user) {
+      setLoading(false);
       router.push("/login");
       return;
     }
@@ -70,14 +89,15 @@ export default function NewListingPage() {
       url: validUrl,
       description: description.trim(),
       category_id: categoryId,
-      thumbnail_url: thumbnail.trim() || null,
+      image_url: thumbnail.trim() || null,
       status: "pending",
     });
 
     setLoading(false);
 
     if (error) {
-      setMessage(error.message);
+      console.error("Listing submission error:", error);
+      setMessage("Submission failed: " + error.message);
       return;
     }
 
@@ -118,7 +138,9 @@ export default function NewListingPage() {
           className="space-y-5 rounded-2xl border border-white/10 bg-white/[0.04] p-6"
         >
           <div>
-            <label className="mb-2 block text-sm font-medium">Listing Title *</label>
+            <label className="mb-2 block text-sm font-medium">
+              Listing Title *
+            </label>
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -130,7 +152,9 @@ export default function NewListingPage() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium">Website / Community URL *</label>
+            <label className="mb-2 block text-sm font-medium">
+              Website / Community URL *
+            </label>
             <input
               type="url"
               value={url}
@@ -142,14 +166,19 @@ export default function NewListingPage() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium">Category *</label>
+            <label className="mb-2 block text-sm font-medium">
+              Category *
+            </label>
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
               required
-              className="w-full rounded-xl border border-white/10 bg-[#101522] px-4 py-3 text-white outline-none focus:border-cyan-400"
+              disabled={categoryLoading}
+              className="w-full rounded-xl border border-white/10 bg-[#101522] px-4 py-3 text-white outline-none focus:border-cyan-400 disabled:opacity-50"
             >
-              <option value="">Select a category</option>
+              <option value="">
+                {categoryLoading ? "Loading categories..." : "Select a category"}
+              </option>
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}
@@ -159,7 +188,9 @@ export default function NewListingPage() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium">Description</label>
+            <label className="mb-2 block text-sm font-medium">
+              Description
+            </label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -171,7 +202,9 @@ export default function NewListingPage() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium">Thumbnail Image URL (Optional)</label>
+            <label className="mb-2 block text-sm font-medium">
+              Thumbnail Image URL (Optional)
+            </label>
             <input
               type="url"
               value={thumbnail}
@@ -189,7 +222,7 @@ export default function NewListingPage() {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || categoryLoading || categories.length === 0}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-400 px-5 py-3.5 font-bold text-black transition hover:bg-cyan-300 disabled:opacity-50"
           >
             <Send size={17} />
@@ -203,5 +236,4 @@ export default function NewListingPage() {
       </div>
     </main>
   );
-    }
-    
+}
