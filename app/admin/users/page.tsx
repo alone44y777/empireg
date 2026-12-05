@@ -12,6 +12,8 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import UserActions from "./user-actions";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "User Management | NexGen Community",
   robots: {
@@ -24,25 +26,44 @@ export default async function AdminUsersPage() {
   const admin = await requireAdmin();
   const supabase = createAdminClient();
 
-  const { data: profiles, error } = await supabase
-    .from("profiles")
-    .select("id, full_name, username, avatar_url, bio, created_at")
-    .order("created_at", { ascending: false })
-    .limit(100);
+  const [profilesResult, rolesResult, suspensionsResult] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, full_name, username, avatar_url, bio, created_at")
+        .order("created_at", { ascending: false })
+        .limit(100),
 
-  const { data: roles, error: rolesError } = await supabase
-    .from("user_roles")
-    .select("user_id, role");
+      supabase
+        .from("user_roles")
+        .select("user_id, role"),
 
-  const { data: suspensions, error: suspensionError } = await supabase
-    .from("user_suspensions")
-    .select("user_id, reason, expires_at, is_active, created_at")
-    .eq("is_active", true)
-    .order("created_at", { ascending: false });
+      supabase
+        .from("user_suspensions")
+        .select("user_id, reason, expires_at, is_active, created_at")
+        .eq("is_active", true)
+        .order("created_at", { ascending: false }),
+    ]);
+
+  const profiles = profilesResult.data ?? [];
+  const roles = rolesResult.data ?? [];
+  const suspensions = suspensionsResult.data ?? [];
+
+  const errors = [
+    profilesResult.error
+      ? `Profiles Error: ${profilesResult.error.message}`
+      : null,
+    rolesResult.error
+      ? `Roles Error: ${rolesResult.error.message}`
+      : null,
+    suspensionsResult.error
+      ? `Suspensions Error: ${suspensionsResult.error.message}`
+      : null,
+  ].filter(Boolean) as string[];
 
   const roleMap: Record<string, string[]> = {};
 
-  (roles ?? []).forEach((item) => {
+  roles.forEach((item) => {
     if (!roleMap[item.user_id]) {
       roleMap[item.user_id] = [];
     }
@@ -51,12 +72,13 @@ export default async function AdminUsersPage() {
   });
 
   const now = Date.now();
+
   const suspensionMap: Record<
     string,
     { reason: string; expiresAt: string | null }
   > = {};
 
-  (suspensions ?? []).forEach((item) => {
+  suspensions.forEach((item) => {
     const notExpired =
       !item.expires_at ||
       new Date(item.expires_at).getTime() > now;
@@ -96,7 +118,7 @@ export default async function AdminUsersPage() {
 
           <div className="mt-5 flex flex-wrap gap-3 text-sm">
             <span className="rounded-lg border border-white/10 bg-white/5 px-3 py-2">
-              Total loaded: {profiles?.length ?? 0}
+              Total loaded: {profiles.length}
             </span>
 
             <span className="rounded-lg border border-purple-500/20 bg-purple-500/10 px-3 py-2 text-purple-300">
@@ -109,11 +131,24 @@ export default async function AdminUsersPage() {
           </div>
         </header>
 
-        {error || rolesError || suspensionError ? (
-          <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-5 text-sm text-red-300">
-            Unable to load user management data. Check database tables and permissions.
+        {errors.length > 0 && (
+          <div className="mb-6 rounded-xl border border-red-500/20 bg-red-500/10 p-5">
+            <h2 className="mb-3 font-bold text-red-300">
+              Database Query Errors
+            </h2>
+
+            {errors.map((message, index) => (
+              <p
+                key={index}
+                className="mb-2 break-words text-sm text-red-200"
+              >
+                {message}
+              </p>
+            ))}
           </div>
-        ) : !profiles?.length ? (
+        )}
+
+        {!profiles.length && errors.length === 0 ? (
           <div className="rounded-xl border border-white/10 bg-white/[0.03] p-8 text-center">
             <UserCircle
               size={40}
@@ -230,9 +265,11 @@ export default async function AdminUsersPage() {
                         <p className="text-xs font-semibold text-red-300">
                           Suspension Reason
                         </p>
+
                         <p className="mt-1 break-words text-sm text-gray-300">
                           {suspension.reason}
                         </p>
+
                         <p className="mt-2 text-xs text-gray-500">
                           {suspension.expiresAt
                             ? `Expires: ${new Date(suspension.expiresAt).toLocaleString("en-PK")}`
@@ -261,5 +298,4 @@ export default async function AdminUsersPage() {
       </div>
     </main>
   );
-    }
-    
+}
