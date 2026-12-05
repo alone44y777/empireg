@@ -7,6 +7,8 @@ import {
   Activity,
   ArrowRight,
   Crown,
+  ClipboardList,
+  Settings,
 } from "lucide-react";
 
 import { requireAdmin } from "@/lib/auth/admin";
@@ -33,10 +35,23 @@ const adminSections = [
     href: "/admin/categories",
   },
   {
+    title: "Listing Moderation",
+    description: "Review, approve and reject community submissions.",
+    icon: ClipboardList,
+    href: "/admin/listings",
+  },
+  {
     title: "Activity Logs",
     description: "Review administrative activity records.",
     icon: Activity,
     href: "/admin/logs",
+    superAdminOnly: true,
+  },
+  {
+    title: "Website Settings",
+    description: "Manage website identity, announcements and maintenance.",
+    icon: Settings,
+    href: "/admin/settings",
     superAdminOnly: true,
   },
 ];
