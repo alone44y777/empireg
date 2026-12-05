@@ -13,6 +13,7 @@ import {
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import ListingActions from "./listing-actions";
+import VisibilityControls from "./visibility-controls";
 
 export const metadata = {
   title: "Listing Moderation | NexGen Community",
@@ -20,7 +21,7 @@ export const metadata = {
 };
 
 export default async function AdminListingsPage() {
-  await requireAdmin();
+  const admin = await requireAdmin();
 
   const supabase = createAdminClient();
 
@@ -116,9 +117,14 @@ export default async function AdminListingsPage() {
                     >
                       <h3 className="break-words font-semibold">{item.title}</h3>
 
-                      <p className="mt-2 break-all text-sm text-purple-300">
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 block break-all text-sm text-purple-300 hover:underline"
+                      >
                         {item.url}
-                      </p>
+                      </a>
 
                       <p className="mt-3 text-sm text-gray-400">
                         {item.description || "No description provided."}
@@ -157,14 +163,45 @@ export default async function AdminListingsPage() {
                 Approved Listings ({approved.length})
               </h2>
 
-              <div className="space-y-3">
+              <div className="grid gap-4 md:grid-cols-2">
                 {approved.map((item) => (
                   <article key={item.id} className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
                     <h3 className="break-words font-semibold">{item.title}</h3>
-                    <p className="mt-1 break-all text-sm text-gray-400">{item.url}</p>
-                    <p className="mt-2 text-xs text-gray-500">
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1 block break-all text-sm text-purple-300 hover:underline"
+                    >
+                      {item.url}
+                    </a>
+
+                    <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                      <span className="rounded-lg bg-green-500/10 px-3 py-2 text-green-300">
+                        Approved
+                      </span>
+                      {item.is_featured && (
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-purple-500/10 px-3 py-2 text-purple-300">
+                          <Star size={13} /> Featured
+                        </span>
+                      )}
+                      {item.is_pinned && (
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-blue-500/10 px-3 py-2 text-blue-300">
+                          <Pin size={13} /> Pinned
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="mt-3 text-xs text-gray-500">
                       Views: {item.views ?? 0} · Clicks: {item.clicks ?? 0}
                     </p>
+
+                    <VisibilityControls
+                      listingId={item.id}
+                      isFeatured={item.is_featured ?? false}
+                      isPinned={item.is_pinned ?? false}
+                      isSuperAdmin={admin.isSuperAdmin}
+                    />
                   </article>
                 ))}
                 {!approved.length && (
@@ -183,7 +220,14 @@ export default async function AdminListingsPage() {
                 {rejected.map((item) => (
                   <article key={item.id} className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
                     <h3 className="break-words font-semibold">{item.title}</h3>
-                    <p className="mt-1 break-all text-sm text-gray-400">{item.url}</p>
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1 block break-all text-sm text-purple-300 hover:underline"
+                    >
+                      {item.url}
+                    </a>
                     <p className="mt-2 text-sm text-red-300">
                       Reason: {item.rejection_reason || "No reason recorded."}
                     </p>
@@ -204,4 +248,4 @@ export default async function AdminListingsPage() {
       </div>
     </main>
   );
-         }
+}
