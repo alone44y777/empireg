@@ -2,16 +2,22 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { ArrowLeft, Bell, CheckCircle, Info, AlertCircle } from "lucide-react";
+import {
+  ArrowLeft,
+  Bell,
+  CheckCircle,
+  Info,
+} from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export default async function NotificationsPage() {
   const supabase = await createClient();
 
-  const { data: authData } = await supabase.auth.getUser();
+  const { data: authData, error: authError } =
+    await supabase.auth.getUser();
 
-  if (!authData.user) {
+  if (authError || !authData.user) {
     redirect("/login");
   }
 
@@ -52,7 +58,9 @@ export default async function NotificationsPage() {
         </div>
 
         <div className="mb-6 rounded-xl border border-white/10 bg-white/[0.04] p-4">
-          <p className="text-sm text-gray-400">Unread Notifications</p>
+          <p className="text-sm text-gray-400">
+            Unread Notifications
+          </p>
           <p className="mt-1 text-2xl font-bold text-cyan-300">
             {unreadCount}
           </p>
@@ -60,12 +68,39 @@ export default async function NotificationsPage() {
 
         {error ? (
           <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-5 text-red-300">
-            Could not load notifications. Please check database settings.
+            <h2 className="font-bold">
+              Could Not Load Notifications
+            </h2>
+
+            <p className="mt-2 text-sm break-words">
+              {error.message}
+            </p>
+
+            <p className="mt-2 text-xs text-gray-400">
+              Error Code: {error.code || "Not provided"}
+            </p>
+
+            {error.details && (
+              <p className="mt-2 text-xs text-gray-400 break-words">
+                Details: {error.details}
+              </p>
+            )}
+
+            {error.hint && (
+              <p className="mt-2 text-xs text-gray-400 break-words">
+                Hint: {error.hint}
+              </p>
+            )}
           </div>
         ) : !notifications || notifications.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/15 p-12 text-center">
-            <Bell className="mx-auto mb-4 text-gray-500" size={42} />
-            <h2 className="text-xl font-bold">No Notifications Yet</h2>
+            <Bell
+              className="mx-auto mb-4 text-gray-500"
+              size={42}
+            />
+            <h2 className="text-xl font-bold">
+              No Notifications Yet
+            </h2>
             <p className="mt-2 text-gray-400">
               Your updates will appear here.
             </p>
