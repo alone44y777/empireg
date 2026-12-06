@@ -41,6 +41,23 @@ async function reviewRequest(
 
   const supabase = createAdminClient();
 
+  // Get request owner before reviewing the request.
+  const { data: verificationRequest, error: requestError } =
+    await supabase
+      .from("verification_requests")
+      .select("id, user_id, request_type")
+      .eq("id", requestId)
+      .maybeSingle();
+
+  if (requestError || !verificationRequest) {
+    console.error(
+      "Verification request lookup failed:",
+      requestError?.message
+    );
+    throw new Error("Verification request not found.");
+  }
+
+  // Perform the existing verification review.
   const { data, error } = await supabase.rpc(
     "review_verification_request",
     {
@@ -62,8 +79,36 @@ async function reviewRequest(
     throw new Error("Verification review was not completed.");
   }
 
+  // Save a persistent notification for the applicant.
+  const notificationTitle =
+    action === "approved"
+      ? "Verification Approved"
+      : "Verification Request Rejected";
+
+  const notificationMessage =
+    action === "approved"
+      ? `Your ${verificationRequest.request_type} verification request has been approved. Your verification badge is now active.`
+      : `Your ${verificationRequest.request_type} verification request was rejected. Reason: ${cleanReason}`;
+
+  const { error: notificationError } = await supabase
+    .from("notifications")
+    .insert({
+      user_id: verificationRequest.user_id,
+      title: notificationTitle,
+      message: notificationMessage,
+      is_read: false,
+    });
+
+  if (notificationError) {
+    console.error(
+      "Verification notification failed:",
+      notificationError.message
+    );
+  }
+
   revalidatePath("/admin/verification");
   revalidatePath("/dashboard/verification");
+  revalidatePath("/dashboard/notifications");
   revalidatePath("/dashboard/listings");
   revalidatePath("/admin/listings");
   revalidatePath("/admin/logs");
@@ -74,8 +119,12 @@ async function reviewRequest(
     success: true,
     message:
       action === "approved"
-        ? "Verification approved successfully."
-        : "Verification request rejected successfully.",
+        ? notificationError
+          ? "Verification approved, but notification could not be saved."
+          : "Verification approved successfully. User notified."
+        : notificationError
+          ? "Verification rejected, but notification could not be saved."
+          : "Verification request rejected successfully. User notified.",
   };
 }
 
