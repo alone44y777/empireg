@@ -17,7 +17,7 @@ async function notifyExistingUsers(title: string, message: string) {
 
     if (error) {
       console.error("Notification recipients lookup failed:", error.message);
-      return false;
+      return { success: false, error: error.message, count: 0 };
     }
 
     const userIds = [
@@ -43,19 +43,25 @@ async function notifyExistingUsers(title: string, message: string) {
         );
 
       if (notificationError) {
-        console.error(
-          "Notification batch failed:",
-          notificationError.message
-        );
-        return false;
+        console.error("Notification batch failed:", notificationError.message);
+        return {
+          success: false,
+          error: notificationError.message,
+          count: 0,
+        };
       }
     }
 
     revalidatePath("/dashboard/notifications");
-    return true;
+
+    return { success: true, error: null, count: userIds.length };
   } catch (error) {
-    console.error("Notification system error:", error);
-    return false;
+    const message =
+      error instanceof Error ? error.message : "Unknown notification error";
+
+    console.error("Notification system error:", message);
+
+    return { success: false, error: message, count: 0 };
   }
 }
 
@@ -116,36 +122,48 @@ async function saveSetting(
 
   let notificationMessage = "";
 
-  // General settings notification
-  if (key === "general" && hasChanged) {
-    const siteName = String(value.site_name || "NexGen Community");
+  if (hasChanged && key === "general") {
+    const oldName = String(previousValue.site_name || "");
+    const oldTagline = String(previousValue.tagline || "");
+    const newName = String(value.site_name || "NexGen Community");
+    const newTagline = String(value.tagline || "");
 
-    const sent = await notifyExistingUsers(
-      "Website Settings Updated",
-      `Website information has been updated. Current website name: ${siteName}.`
-    );
+    const changes: string[] = [];
 
-    if (!sent) {
-      notificationMessage = " User notifications could not be sent.";
+    if (oldName !== newName) {
+      changes.push(`Website name: ${newName}`);
+    }
+
+    if (oldTagline !== newTagline) {
+      changes.push(`Tagline: ${newTagline}`);
+    }
+
+    if (changes.length > 0) {
+      const result = await notifyExistingUsers(
+        "Website Information Updated",
+        `Website information has been updated. ${changes.join(" | ")}`
+      );
+
+      notificationMessage = result.success
+        ? ` Notification sent to ${result.count} existing users.`
+        : ` Settings saved, but notification failed: ${result.error}`;
     }
   }
 
-  // Maintenance mode notification
-  if (key === "maintenance" && hasChanged) {
+  if (hasChanged && key === "maintenance") {
     const enabled = value.enabled === true;
-
     const message = String(value.message || "").trim();
 
-    const sent = await notifyExistingUsers(
-      enabled ? "Maintenance Mode Enabled" : "Maintenance Mode Updated",
+    const result = await notifyExistingUsers(
+      enabled ? "Maintenance Mode Enabled" : "Maintenance Settings Updated",
       enabled
         ? message || "Website maintenance mode has been enabled."
-        : "Website maintenance settings have been updated. The website maintenance mode is currently disabled."
+        : "Website maintenance settings have been updated. Maintenance mode is currently disabled."
     );
 
-    if (!sent) {
-      notificationMessage = " User notifications could not be sent.";
-    }
+    notificationMessage = result.success
+      ? ` Notification sent to ${result.count} existing users.`
+      : ` Settings saved, but notification failed: ${result.error}`;
   }
 
   revalidatePath("/admin/settings");
@@ -154,11 +172,10 @@ async function saveSetting(
 
   return {
     success: true,
-    message: (
-      logError
+    message:
+      (logError
         ? "Settings saved, but activity log could not be saved."
-        : "Settings saved successfully."
-    ) + notificationMessage,
+        : "Settings saved successfully.") + notificationMessage,
   };
 }
 
@@ -207,10 +224,7 @@ export async function saveAnnouncementSettings(formData: FormData) {
     .maybeSingle();
 
   if (previousError) {
-    console.error(
-      "Previous announcement lookup failed:",
-      previousError.message
-    );
+    console.error("Previous announcement lookup failed:", previousError.message);
     throw new Error("Could not check the previous announcement.");
   }
 
@@ -221,10 +235,7 @@ export async function saveAnnouncementSettings(formData: FormData) {
 
   const isNewAnnouncement =
     enabled &&
-    (
-      !previousValue.enabled ||
-      previousValue.message?.trim() !== message
-    );
+    (!previousValue.enabled || previousValue.message?.trim() !== message);
 
   const result = await saveSetting("announcement", {
     enabled,
@@ -236,89 +247,31 @@ export async function saveAnnouncementSettings(formData: FormData) {
     return result;
   }
 
-  // Save permanent global announcement archive.
   const { error: archiveError } = await supabase
     .from("global_announcements")
-    .insert({
-      message,
-    });
+    .insert({ message });
 
   if (archiveError) {
-    console.error(
-      "Global announcement archive failed:",
-      archiveError.message
-    );
-
-    revalidatePath("/dashboard/notifications");
+    console.error("Global announcement archive failed:", archiveError.message);
 
     return {
       success: true,
-      message:
-        "Announcement is active, but its permanent archive could not be saved.",
+      message: `Announcement is active, but its permanent archive could not be saved: ${archiveError.message}`,
     };
   }
 
-  // Get existing users.
-  const { data: profiles, error: profilesError } = await supabase
-    .from("profiles")
-    .select("id");
-
-  if (profilesError) {
-    console.error(
-      "Announcement recipients lookup failed:",
-      profilesError.message
-    );
-
-    revalidatePath("/dashboard/notifications");
-
-    return {
-      success: true,
-      message:
-        "Announcement archived, but user notifications could not be sent.",
-    };
-  }
-
-  const userIds = [
-    ...new Set(
-      (profiles || [])
-        .map((profile) => profile.id)
-        .filter((id): id is string => typeof id === "string" && id.length > 0)
-    ),
-  ];
-
-  let notificationFailed = false;
-
-  for (let index = 0; index < userIds.length; index += 500) {
-    const batch = userIds.slice(index, index + 500);
-
-    const { error: notificationError } = await supabase
-      .from("notifications")
-      .insert(
-        batch.map((userId) => ({
-          user_id: userId,
-          title: "New Community Announcement",
-          message,
-          is_read: false,
-        }))
-      );
-
-    if (notificationError) {
-      notificationFailed = true;
-
-      console.error(
-        "Announcement notification batch failed:",
-        notificationError.message
-      );
-    }
-  }
+  const notificationResult = await notifyExistingUsers(
+    "New Community Announcement",
+    message
+  );
 
   revalidatePath("/dashboard/notifications");
 
   return {
     success: true,
-    message: notificationFailed
-      ? "Announcement archived, but some user notifications could not be sent."
-      : `Announcement saved and sent to ${userIds.length} existing users.`,
+    message: notificationResult.success
+      ? `Announcement saved and sent to ${notificationResult.count} existing users.`
+      : `Announcement archived, but notifications failed: ${notificationResult.error}`,
   };
 }
 
