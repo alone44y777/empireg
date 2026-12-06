@@ -8,21 +8,24 @@ import {
   XCircle,
   Star,
   Pin,
+  EyeOff,
 } from "lucide-react";
 
 import { requireAdmin } from "@/lib/auth/admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import ListingActions from "./listing-actions";
 import VisibilityControls from "./visibility-controls";
+import RemovedListingActions from "./removed-listing-actions";
 
 export const metadata = {
   title: "Listing Moderation | NexGen Community",
   robots: { index: false, follow: false },
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminListingsPage() {
   const admin = await requireAdmin();
-
   const supabase = createAdminClient();
 
   const { data: listings, error } = await supabase
@@ -50,6 +53,7 @@ export default async function AdminListingsPage() {
   const pending = listings?.filter((item) => item.status === "pending") ?? [];
   const approved = listings?.filter((item) => item.status === "approved") ?? [];
   const rejected = listings?.filter((item) => item.status === "rejected") ?? [];
+  const removed = listings?.filter((item) => item.status === "removed") ?? [];
 
   return (
     <main className="min-h-screen bg-[#080b14] px-4 py-8 text-white sm:px-8">
@@ -86,6 +90,10 @@ export default async function AdminListingsPage() {
             <span className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-red-300">
               Rejected: {rejected.length}
             </span>
+
+            <span className="rounded-lg border border-orange-500/20 bg-orange-500/10 px-3 py-2 text-orange-300">
+              Removed: {removed.length}
+            </span>
           </div>
         </header>
 
@@ -100,6 +108,7 @@ export default async function AdminListingsPage() {
         ) : (
           <div className="space-y-8">
 
+            {/* PENDING LISTINGS */}
             <section>
               <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
                 <Clock size={20} className="text-yellow-300" />
@@ -138,11 +147,13 @@ export default async function AdminListingsPage() {
                         <span className="rounded-lg bg-yellow-500/10 px-3 py-2 text-xs text-yellow-300">
                           Pending
                         </span>
+
                         {item.is_featured && (
                           <span className="inline-flex items-center gap-1 rounded-lg bg-purple-500/10 px-3 py-2 text-xs text-purple-300">
                             <Star size={13} /> Featured
                           </span>
                         )}
+
                         {item.is_pinned && (
                           <span className="inline-flex items-center gap-1 rounded-lg bg-blue-500/10 px-3 py-2 text-xs text-blue-300">
                             <Pin size={13} /> Pinned
@@ -157,6 +168,7 @@ export default async function AdminListingsPage() {
               )}
             </section>
 
+            {/* APPROVED LISTINGS */}
             <section>
               <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
                 <CheckCircle size={20} className="text-green-300" />
@@ -165,8 +177,12 @@ export default async function AdminListingsPage() {
 
               <div className="grid gap-4 md:grid-cols-2">
                 {approved.map((item) => (
-                  <article key={item.id} className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+                  <article
+                    key={item.id}
+                    className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
+                  >
                     <h3 className="break-words font-semibold">{item.title}</h3>
+
                     <a
                       href={item.url}
                       target="_blank"
@@ -180,11 +196,13 @@ export default async function AdminListingsPage() {
                       <span className="rounded-lg bg-green-500/10 px-3 py-2 text-green-300">
                         Approved
                       </span>
+
                       {item.is_featured && (
                         <span className="inline-flex items-center gap-1 rounded-lg bg-purple-500/10 px-3 py-2 text-purple-300">
                           <Star size={13} /> Featured
                         </span>
                       )}
+
                       {item.is_pinned && (
                         <span className="inline-flex items-center gap-1 rounded-lg bg-blue-500/10 px-3 py-2 text-blue-300">
                           <Pin size={13} /> Pinned
@@ -204,12 +222,61 @@ export default async function AdminListingsPage() {
                     />
                   </article>
                 ))}
+
                 {!approved.length && (
                   <p className="text-sm text-gray-500">No approved listings.</p>
                 )}
               </div>
             </section>
 
+            {/* REMOVED LISTINGS */}
+            <section>
+              <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
+                <EyeOff size={20} className="text-orange-300" />
+                Temporarily Removed ({removed.length})
+              </h2>
+
+              {removed.length === 0 ? (
+                <p className="text-sm text-gray-500">
+                  No temporarily removed listings.
+                </p>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {removed.map((item) => (
+                    <article
+                      key={item.id}
+                      className="rounded-xl border border-orange-500/20 bg-orange-500/[0.03] p-4"
+                    >
+                      <h3 className="break-words font-semibold">{item.title}</h3>
+
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 block break-all text-sm text-purple-300 hover:underline"
+                      >
+                        {item.url}
+                      </a>
+
+                      <span className="mt-3 inline-block rounded-lg bg-orange-500/10 px-3 py-2 text-xs text-orange-300">
+                        Temporarily Removed
+                      </span>
+
+                      <p className="mt-3 text-xs text-gray-500">
+                        Views: {item.views ?? 0} · Clicks: {item.clicks ?? 0}
+                      </p>
+
+                      <RemovedListingActions
+                        listingId={item.id}
+                        isSuperAdmin={admin.isSuperAdmin}
+                      />
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* REJECTED LISTINGS */}
             <section>
               <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
                 <XCircle size={20} className="text-red-300" />
@@ -218,8 +285,12 @@ export default async function AdminListingsPage() {
 
               <div className="space-y-3">
                 {rejected.map((item) => (
-                  <article key={item.id} className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+                  <article
+                    key={item.id}
+                    className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
+                  >
                     <h3 className="break-words font-semibold">{item.title}</h3>
+
                     <a
                       href={item.url}
                       target="_blank"
@@ -228,11 +299,13 @@ export default async function AdminListingsPage() {
                     >
                       {item.url}
                     </a>
+
                     <p className="mt-2 text-sm text-red-300">
                       Reason: {item.rejection_reason || "No reason recorded."}
                     </p>
                   </article>
                 ))}
+
                 {!rejected.length && (
                   <p className="text-sm text-gray-500">No rejected listings.</p>
                 )}
