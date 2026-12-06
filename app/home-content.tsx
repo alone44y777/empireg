@@ -34,8 +34,12 @@ type Listing = {
 
 export default function HomeContent({
   listings,
+  siteName,
+  tagline,
 }: {
   listings: Listing[];
+  siteName: string;
+  tagline: string;
 }) {
   const [search, setSearch] = useState("");
   const [menu, setMenu] = useState(false);
@@ -140,8 +144,12 @@ export default function HomeContent({
       <div className="site">
         <header className="nav">
           <a href="/" className="brand">
-            <img className="logo" src="https://files.catbox.moe/fdkpf4.jpg" alt="NexGen Logo" />
-            <span>NEXGEN <span className="gradient">COMMUNITY</span></span>
+            <img
+              className="logo"
+              src="https://files.catbox.moe/fdkpf4.jpg"
+              alt={`${siteName} Logo`}
+            />
+            <span>{siteName}</span>
           </a>
 
           <nav className={`navlinks ${menu ? "open" : ""}`}>
@@ -175,8 +183,11 @@ export default function HomeContent({
             window.location.href = `/explore?q=${encodeURIComponent(search)}`;
           }}>
             <Search size={21} color="#929bb0"/>
-            <input value={search} onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search communities, tools and more..." />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search communities, tools and more..."
+            />
             <button type="submit">Search</button>
           </form>
 
@@ -243,7 +254,7 @@ export default function HomeContent({
                   </div>
 
                   <p className="sub mt-2">
-                    {item.description || "Discover this community on NexGen."}
+                    {item.description || `Discover this community on ${siteName}.`}
                   </p>
 
                   <a
@@ -291,16 +302,16 @@ export default function HomeContent({
         <section className="section" id="about">
           <div className="feature-card" style={{textAlign:"center"}}>
             <ShieldCheck size={30} color="#c084fc"/>
-            <h2 style={{margin:"14px 0"}}>Join the NexGen Community</h2>
-            <p className="sub">Discover. Connect. Grow. All in one place.</p>
+            <h2 style={{margin:"14px 0"}}>Join {siteName}</h2>
+            <p className="sub">{tagline}</p>
             <a href="/register" className="btn" style={{marginTop:22}}>Get Started <ArrowRight size={17}/></a>
           </div>
         </section>
 
         <footer className="footer">
-          <strong>NEXGEN COMMUNITY</strong><br/>
-          One Platform. Endless Communities.<br/>
-          © {new Date().getFullYear()} NexGen Community. All rights reserved.<br/>
+          <strong>{siteName.toUpperCase()}</strong><br/>
+          {tagline}<br/>
+          © {new Date().getFullYear()} {siteName}. All rights reserved.<br/>
           POWERED BY EMPIRE TECH ZONE
         </footer>
       </div>
