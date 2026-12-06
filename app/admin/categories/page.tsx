@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Layers, Plus, ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/auth/admin";
 import DeleteCategoryButton from "./delete-category-button";
 
@@ -22,6 +23,36 @@ function makeSlug(value: string) {
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+}
+
+async function notifyCategoryChange(title: string, message: string) {
+  try {
+    const adminClient = createAdminClient();
+
+    const { data: users, error } = await adminClient
+      .from("profiles")
+      .select("id");
+
+    if (error || !users?.length) return false;
+
+    for (let i = 0; i < users.length; i += 500) {
+      const batch = users.slice(i, i + 500).map((user) => ({
+        user_id: user.id,
+        title,
+        message,
+      }));
+
+      const { error: insertError } = await adminClient
+        .from("notifications")
+        .insert(batch);
+
+      if (insertError) return false;
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function createCategory(formData: FormData) {
@@ -49,8 +80,15 @@ async function createCategory(formData: FormData) {
     redirect("/admin/categories?message=Could%20not%20add%20category");
   }
 
+  await notifyCategoryChange(
+    "New Category Added",
+    `A new category "${name}" has been added to NexGen Community.`
+  );
+
   revalidatePath("/admin/categories");
   revalidatePath("/categories");
+  revalidatePath("/dashboard/notifications");
+
   redirect("/admin/categories?message=Category%20added");
 }
 
@@ -82,8 +120,15 @@ async function updateCategory(formData: FormData) {
     redirect("/admin/categories?message=Could%20not%20update%20category");
   }
 
+  await notifyCategoryChange(
+    "Category Updated",
+    `The category "${name}" has been updated.`
+  );
+
   revalidatePath("/admin/categories");
   revalidatePath("/categories");
+  revalidatePath("/dashboard/notifications");
+
   redirect("/admin/categories?message=Category%20updated");
 }
 
@@ -109,8 +154,17 @@ async function toggleCategory(formData: FormData) {
     redirect("/admin/categories?message=Could%20not%20change%20status");
   }
 
+  await notifyCategoryChange(
+    active ? "Category Hidden" : "Category Activated",
+    active
+      ? "A category has been hidden by the administration."
+      : "A category has been activated and is now available."
+  );
+
   revalidatePath("/admin/categories");
   revalidatePath("/categories");
+  revalidatePath("/dashboard/notifications");
+
   redirect("/admin/categories?message=Status%20updated");
 }
 
@@ -148,8 +202,15 @@ async function deleteCategory(formData: FormData) {
     redirect("/admin/categories?message=Could%20not%20delete%20category");
   }
 
+  await notifyCategoryChange(
+    "Category Deleted",
+    "A category has been removed from NexGen Community."
+  );
+
   revalidatePath("/admin/categories");
   revalidatePath("/categories");
+  revalidatePath("/dashboard/notifications");
+
   redirect("/admin/categories?message=Category%20deleted");
 }
 
