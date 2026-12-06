@@ -1,4 +1,4 @@
-
+// Latest deployment test
 export async function GET() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 
