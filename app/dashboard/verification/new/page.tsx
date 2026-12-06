@@ -125,7 +125,7 @@ export default async function NewVerificationPage({
 
     const { data: ownedListing, error: ownedListingError } = await db
       .from("listings")
-      .select("id, status, is_verified")
+      .select("id, title, status, is_verified")
       .eq("id", submittedListingId)
       .eq("user_id", user.id)
       .maybeSingle();
@@ -186,6 +186,27 @@ export default async function NewVerificationPage({
       redirect(
         `/dashboard/verification/new?listing=${submittedListingId}&error=submit`
       );
+    }
+
+    // Notify the user after successful request submission.
+    try {
+      const { error: notificationError } = await db
+        .from("notifications")
+        .insert({
+          user_id: user.id,
+          title: "Verification Request Submitted",
+          message: `Your verification request for "${ownedListing.title || "your listing"}" has been submitted and is waiting for admin review.`,
+          is_read: false,
+        });
+
+      if (notificationError) {
+        console.error(
+          "Verification notification failed:",
+          notificationError.message
+        );
+      }
+    } catch (notificationError) {
+      console.error("Verification notification failed:", notificationError);
     }
 
     redirect("/dashboard/verification?submitted=1");
