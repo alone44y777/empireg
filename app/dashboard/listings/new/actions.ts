@@ -51,7 +51,8 @@ export async function submitListing(input: ListingInput) {
   }
 
   const supabase = await createClient();
-  const { data: authData, error: authError } = await supabase.auth.getUser();
+  const { data: authData, error: authError } =
+    await supabase.auth.getUser();
 
   if (authError || !authData.user) {
     return { success: false, message: "Please login again." };
@@ -65,7 +66,10 @@ export async function submitListing(input: ListingInput) {
     .maybeSingle();
 
   if (categoryError || !category) {
-    return { success: false, message: "Please select a valid active category." };
+    return {
+      success: false,
+      message: "Please select a valid active category.",
+    };
   }
 
   const { data: listing, error: listingError } = await supabase
@@ -84,10 +88,11 @@ export async function submitListing(input: ListingInput) {
 
   if (listingError || !listing) {
     console.error("Listing submission error:", listingError);
-    return { success: false, message: "Listing submission failed. Please try again." };
+    return {
+      success: false,
+      message: "Listing submission failed. Please try again.",
+    };
   }
-
-  let notificationWarning = "";
 
   try {
     const adminClient = createAdminClient();
@@ -103,16 +108,21 @@ export async function submitListing(input: ListingInput) {
 
     if (notificationError) {
       console.error("Listing notification error:", notificationError);
-      notificationWarning = " Your listing was submitted, but its notification could not be created.";
+      return {
+        success: true,
+        message: "Listing submitted, but notification could not be created.",
+      };
     }
   } catch (error) {
     console.error("Listing notification error:", error);
-    notificationWarning = " Your listing was submitted, but its notification could not be created.";
+    return {
+      success: true,
+      message: "Listing submitted, but notification could not be created.",
+    };
   }
 
   return {
     success: true,
-    message: "Your listing has been submitted for review!" + notificationWarning,
+    message: "Your listing has been submitted for review!",
   };
-    }
-  
+}
