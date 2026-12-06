@@ -5,6 +5,7 @@ import { useEffect, useState, FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { updateProfile } from "./actions";
 import { ArrowLeft, User, Save, LogOut } from "lucide-react";
 
 export default function ProfilePage() {
@@ -43,25 +44,26 @@ export default function ProfilePage() {
 
   async function handleSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
     setSaving(true);
     setMessage("");
 
-    const { error } = await supabase.auth.updateUser({
-      data: {
-        full_name: name.trim(),
-        bio: bio.trim(),
-        avatar_url: avatar.trim(),
-      },
-    });
+    const formData = new FormData();
 
-    setSaving(false);
+    formData.set("full_name", name);
+    formData.set("bio", bio);
+    formData.set("avatar_url", avatar);
 
-    if (error) {
-      setMessage(error.message);
-      return;
+    try {
+      const result = await updateProfile(formData);
+
+      setMessage(result.message);
+    } catch (error) {
+      console.error("Profile save failed:", error);
+      setMessage("Could not update profile. Please try again.");
+    } finally {
+      setSaving(false);
     }
-
-    setMessage("Profile updated successfully!");
   }
 
   async function handleLogout() {
