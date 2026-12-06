@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { Layers, Plus, Trash2, ArrowLeft } from "lucide-react";
+import { Layers, Plus, ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/auth/admin";
+import DeleteCategoryButton from "./delete-category-button";
 
 export const metadata = {
   title: "Manage Categories | NexGen Community",
@@ -263,17 +264,23 @@ export default async function AdminCategoriesPage({
                       </p>
                     </div>
 
-                    <span className={`rounded-full px-3 py-1 text-xs ${
-                      category.is_active
-                        ? "bg-green-500/10 text-green-300"
-                        : "bg-gray-500/10 text-gray-400"
-                    }`}>
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs ${
+                        category.is_active
+                          ? "bg-green-500/10 text-green-300"
+                          : "bg-gray-500/10 text-gray-400"
+                      }`}
+                    >
                       {category.is_active ? "Active" : "Hidden"}
                     </span>
                   </div>
 
                   <form action={updateCategory} className="space-y-3">
-                    <input type="hidden" name="id" value={category.id} />
+                    <input
+                      type="hidden"
+                      name="id"
+                      value={category.id}
+                    />
 
                     <input
                       name="name"
@@ -310,7 +317,11 @@ export default async function AdminCategoriesPage({
 
                   <div className="mt-4 flex flex-wrap gap-2 border-t border-white/10 pt-4">
                     <form action={toggleCategory}>
-                      <input type="hidden" name="id" value={category.id} />
+                      <input
+                        type="hidden"
+                        name="id"
+                        value={category.id}
+                      />
                       <input
                         type="hidden"
                         name="active"
@@ -324,16 +335,10 @@ export default async function AdminCategoriesPage({
                       </button>
                     </form>
 
-                    <form action={deleteCategory}>
-                      <input type="hidden" name="id" value={category.id} />
-                      <button
-                        type="submit"
-                        className="flex items-center gap-2 rounded-lg border border-red-500/30 px-4 py-2 text-sm text-red-300 hover:bg-red-500/10"
-                      >
-                        <Trash2 size={15} />
-                        Delete
-                      </button>
-                    </form>
+                    <DeleteCategoryButton
+                      action={deleteCategory}
+                      categoryId={category.id}
+                    />
                   </div>
                 </article>
               ))}
