@@ -38,7 +38,12 @@ async function writeLog(
     details,
   });
 
-  return !error;
+  if (error) {
+    console.error("Admin activity log error:", error.message);
+    return false;
+  }
+
+  return true;
 }
 
 async function moderateListing(
@@ -46,7 +51,6 @@ async function moderateListing(
   newStatus: "approved" | "rejected"
 ) {
   const admin = await requireAdmin();
-
   const listingId = getListingId(formData);
   const reason = String(formData.get("reason") ?? "").trim();
 
@@ -241,6 +245,24 @@ export async function permanentlyDeleteListing(formData: FormData) {
     throw new Error("Listing not found.");
   }
 
+  // Save the audit record before deletion so the title and ID
+  // are retained even after the listing no longer exists.
+  const logged = await writeLog(
+    admin.user.id,
+    "LISTING_PERMANENTLY_DELETED",
+    listingId,
+    {
+      title: listing.title,
+      previous_status: listing.status,
+    }
+  );
+
+  if (!logged) {
+    throw new Error(
+      "Deletion cancelled because the activity log could not be saved."
+    );
+  }
+
   const { data: deleted, error: deleteError } = await supabase
     .from("listings")
     .delete()
@@ -254,20 +276,10 @@ export async function permanentlyDeleteListing(formData: FormData) {
     );
   }
 
-  await writeLog(
-    admin.user.id,
-    "LISTING_PERMANENTLY_DELETED",
-    listingId,
-    {
-      title: listing.title,
-      previous_status: listing.status,
-    }
-  );
-
   refreshListingPages();
 
   return {
     success: true,
-    message: "Listing permanently deleted.",
+    message: "Listing permanently deleted and activity logged.",
   };
 }
