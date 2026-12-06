@@ -8,6 +8,8 @@ import {
   ArrowUpRight, BadgeCheck
 } from "lucide-react";
 
+export const dynamic = "force-dynamic";
+
 export default async function DashboardPage() {
   const supabase = await createClient();
 
@@ -20,10 +22,29 @@ export default async function DashboardPage() {
   const name =
     user.user_metadata?.full_name || "Community Member";
 
+  const { count: unreadCount, error: notificationError } =
+    await supabase
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .eq("is_read", false);
+
+  if (notificationError) {
+    console.error("Unread notifications count error:", notificationError.message);
+  }
+
   const cards = [
     { title: "My Listings", value: "Manage", icon: Link2, href: "/dashboard/listings" },
     { title: "Favorites", value: "Saved Items", icon: Heart, href: "/dashboard/favorites" },
-    { title: "Notifications", value: "Stay Updated", icon: Bell, href: "/dashboard/notifications" },
+    {
+      title: "Notifications",
+      value: unreadCount && unreadCount > 0
+        ? `${unreadCount} Unread`
+        : "All Caught Up",
+      icon: Bell,
+      href: "/dashboard/notifications",
+      unread: unreadCount || 0,
+    },
     { title: "My Profile", value: "Edit Profile", icon: User, href: "/dashboard/profile" },
     { title: "Verification Center", value: "Request Verified Badge", icon: BadgeCheck, href: "/dashboard/verification" },
   ];
@@ -135,7 +156,25 @@ export default async function DashboardPage() {
             const Icon = card.icon;
             return (
               <Link href={card.href} className="dash-card" key={card.title}>
-                <Icon size={25} color="#c084fc"/>
+                <div style={{
+                  display:"flex",
+                  justifyContent:"space-between",
+                  alignItems:"center"
+                }}>
+                  <Icon size={25} color="#c084fc"/>
+                  {"unread" in card && card.unread > 0 && (
+                    <span style={{
+                      background:"#dc2626",
+                      color:"white",
+                      borderRadius:20,
+                      padding:"4px 9px",
+                      fontSize:11,
+                      fontWeight:800
+                    }}>
+                      {card.unread > 99 ? "99+" : card.unread}
+                    </span>
+                  )}
+                </div>
                 <h3 style={{fontSize:16,marginTop:19}}>
                   {card.title}
                 </h3>
