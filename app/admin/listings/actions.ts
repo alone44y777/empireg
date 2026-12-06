@@ -46,6 +46,29 @@ async function writeLog(
   return true;
 }
 
+// Save a persistent notification for the listing owner.
+async function notifyListingOwner(
+  userId: string,
+  title: string,
+  message: string
+) {
+  const supabase = createAdminClient();
+
+  const { error } = await supabase.from("notifications").insert({
+    user_id: userId,
+    title,
+    message,
+    is_read: false,
+  });
+
+  if (error) {
+    console.error("Notification insert error:", error.message);
+    return false;
+  }
+
+  return true;
+}
+
 async function moderateListing(
   formData: FormData,
   newStatus: "approved" | "rejected"
@@ -67,7 +90,7 @@ async function moderateListing(
 
   const { data: listing, error: findError } = await supabase
     .from("listings")
-    .select("id, status, title")
+    .select("id, user_id, status, title")
     .eq("id", listingId)
     .maybeSingle();
 
@@ -105,13 +128,24 @@ async function moderateListing(
     }
   );
 
+  const notified = await notifyListingOwner(
+    listing.user_id,
+    newStatus === "approved"
+      ? "Listing Approved"
+      : "Listing Rejected",
+    newStatus === "approved"
+      ? `Your listing "${listing.title}" has been approved and is now eligible to appear in the community.`
+      : `Your listing "${listing.title}" was rejected. Reason: ${reason}`
+  );
+
   refreshListingPages();
 
   return {
     success: true,
-    message: logged
-      ? `Listing ${newStatus} successfully.`
-      : `Listing ${newStatus}, but activity log could not be saved.`,
+    message:
+      `Listing ${newStatus} successfully.` +
+      (!logged ? " Activity log could not be saved." : "") +
+      (!notified ? " Notification could not be saved." : ""),
   };
 }
 
@@ -130,7 +164,7 @@ export async function temporarilyRemoveListing(formData: FormData) {
 
   const { data: listing, error: findError } = await supabase
     .from("listings")
-    .select("id, title, status")
+    .select("id, user_id, title, status")
     .eq("id", listingId)
     .maybeSingle();
 
@@ -164,13 +198,20 @@ export async function temporarilyRemoveListing(formData: FormData) {
     { title: listing.title }
   );
 
+  const notified = await notifyListingOwner(
+    listing.user_id,
+    "Listing Temporarily Removed",
+    `Your listing "${listing.title}" has been temporarily removed by the Admin.`
+  );
+
   refreshListingPages();
 
   return {
     success: true,
-    message: logged
-      ? "Listing temporarily removed."
-      : "Listing removed, but activity log could not be saved.",
+    message:
+      "Listing temporarily removed." +
+      (!logged ? " Activity log could not be saved." : "") +
+      (!notified ? " Notification could not be saved." : ""),
   };
 }
 
@@ -181,7 +222,7 @@ export async function restoreListing(formData: FormData) {
 
   const { data: listing, error: findError } = await supabase
     .from("listings")
-    .select("id, title, status")
+    .select("id, user_id, title, status")
     .eq("id", listingId)
     .maybeSingle();
 
@@ -215,13 +256,20 @@ export async function restoreListing(formData: FormData) {
     { title: listing.title }
   );
 
+  const notified = await notifyListingOwner(
+    listing.user_id,
+    "Listing Restored",
+    `Your listing "${listing.title}" has been restored by the Admin.`
+  );
+
   refreshListingPages();
 
   return {
     success: true,
-    message: logged
-      ? "Listing restored successfully."
-      : "Listing restored, but activity log could not be saved.",
+    message:
+      "Listing restored successfully." +
+      (!logged ? " Activity log could not be saved." : "") +
+      (!notified ? " Notification could not be saved." : ""),
   };
 }
 
@@ -237,7 +285,7 @@ export async function permanentlyDeleteListing(formData: FormData) {
 
   const { data: listing, error: findError } = await supabase
     .from("listings")
-    .select("id, title, status")
+    .select("id, user_id, title, status")
     .eq("id", listingId)
     .maybeSingle();
 
@@ -245,8 +293,6 @@ export async function permanentlyDeleteListing(formData: FormData) {
     throw new Error("Listing not found.");
   }
 
-  // Save the audit record before deletion so the title and ID
-  // are retained even after the listing no longer exists.
   const logged = await writeLog(
     admin.user.id,
     "LISTING_PERMANENTLY_DELETED",
@@ -276,10 +322,18 @@ export async function permanentlyDeleteListing(formData: FormData) {
     );
   }
 
+  const notified = await notifyListingOwner(
+    listing.user_id,
+    "Listing Permanently Deleted",
+    `Your listing "${listing.title}" has been permanently deleted by the Super Admin.`
+  );
+
   refreshListingPages();
 
   return {
     success: true,
-    message: "Listing permanently deleted and activity logged.",
+    message:
+      "Listing permanently deleted and activity logged." +
+      (!notified ? " Notification could not be saved." : ""),
   };
 }
