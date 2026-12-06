@@ -7,7 +7,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 type SettingKey = "general" | "announcement" | "maintenance";
 
-async function saveSetting(key: SettingKey, value: Record<string, unknown>) {
+async function saveSetting(
+  key: SettingKey,
+  value: Record<string, unknown>
+) {
   const admin = await requireAdmin();
 
   if (!admin.isSuperAdmin) {
@@ -84,10 +87,119 @@ export async function saveAnnouncementSettings(formData: FormData) {
     throw new Error("Enter an announcement before enabling it.");
   }
 
-  return saveSetting("announcement", {
+  const admin = await requireAdmin();
+
+  if (!admin.isSuperAdmin) {
+    throw new Error("Only Super Admin can update website settings.");
+  }
+
+  const supabase = createAdminClient();
+
+  // Check previous announcement to prevent duplicate broadcasts.
+  const { data: previousSetting, error: previousError } = await supabase
+    .from("site_settings")
+    .select("value")
+    .eq("key", "announcement")
+    .maybeSingle();
+
+  if (previousError) {
+    console.error("Previous announcement lookup failed:", previousError.message);
+    throw new Error("Could not check the previous announcement.");
+  }
+
+  const previousValue = (previousSetting?.value || {}) as {
+    enabled?: boolean;
+    message?: string;
+  };
+
+  const isNewAnnouncement =
+    enabled &&
+    (!previousValue.enabled || previousValue.message?.trim() !== message);
+
+  const result = await saveSetting("announcement", {
     enabled,
     message,
   });
+
+  if (!isNewAnnouncement) {
+    revalidatePath("/dashboard/notifications");
+
+    return result;
+  }
+
+  // Save permanent global announcement archive first.
+  const { error: archiveError } = await supabase
+    .from("global_announcements")
+    .insert({
+      message,
+    });
+
+  if (archiveError) {
+    console.error("Global announcement archive failed:", archiveError.message);
+
+    revalidatePath("/dashboard/notifications");
+
+    return {
+      success: true,
+      message:
+        "Announcement is active, but its permanent archive could not be saved.",
+    };
+  }
+
+  // Get all existing user accounts from profiles.
+  const { data: profiles, error: profilesError } = await supabase
+    .from("profiles")
+    .select("id");
+
+  if (profilesError) {
+    console.error("Announcement recipients lookup failed:", profilesError.message);
+
+    revalidatePath("/dashboard/notifications");
+
+    return {
+      success: true,
+      message:
+        "Announcement archived, but user notifications could not be sent.",
+    };
+  }
+
+  const userIds = [...new Set((profiles || []).map((profile) => profile.id))]
+    .filter((id): id is string => typeof id === "string" && id.length > 0);
+
+  let notificationFailed = false;
+
+  // Insert in batches to avoid oversized database requests.
+  for (let index = 0; index < userIds.length; index += 500) {
+    const batch = userIds.slice(index, index + 500);
+
+    const { error: notificationError } = await supabase
+      .from("notifications")
+      .insert(
+        batch.map((userId) => ({
+          user_id: userId,
+          title: "New Community Announcement",
+          message,
+          is_read: false,
+        }))
+      );
+
+    if (notificationError) {
+      notificationFailed = true;
+      console.error(
+        "Announcement notification batch failed:",
+        notificationError.message
+      );
+    }
+  }
+
+  revalidatePath("/dashboard/notifications");
+
+  return {
+    success: true,
+    message: notificationFailed
+      ? "Announcement archived, but some user notifications could not be sent."
+      : `Announcement saved and sent to ${userIds.length} existing users.`,
+  };
 }
 
 export async function saveMaintenanceSettings(formData: FormData) {
