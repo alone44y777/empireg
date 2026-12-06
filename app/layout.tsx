@@ -2,65 +2,92 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import AnnouncementBanner from "./announcement-banner";
+import { createAdminClient } from "@/lib/supabase/admin";
 
-export const metadata: Metadata = {
-  title: {
-    default: "NexGen Community",
-    template: "%s | NexGen Community",
-  },
+export async function generateMetadata(): Promise<Metadata> {
+  const supabase = createAdminClient();
 
-  description:
-    "Discover and share WhatsApp groups, Telegram channels, Discord communities, AI tools, websites and more — all in one platform.",
+  const { data } = await supabase
+    .from("site_settings")
+    .select("value")
+    .eq("key", "general")
+    .maybeSingle();
 
-  applicationName: "NexGen Community",
+  const settings = data?.value as {
+    site_name?: string;
+    tagline?: string;
+  } | null;
 
-  keywords: [
-    "NexGen Community",
-    "WhatsApp Groups",
-    "Telegram Channels",
-    "Discord Servers",
-    "AI Tools",
-    "Online Communities",
-    "Developer Tools",
-    "Education Communities",
-  ],
+  const siteName =
+    typeof settings?.site_name === "string" &&
+    settings.site_name.trim().length > 0
+      ? settings.site_name.trim()
+      : "NexGen Community";
 
-  authors: [{ name: "Empire Tech Zone" }],
-  creator: "Empire Tech Zone",
-  publisher: "NexGen Community",
+  const tagline =
+    typeof settings?.tagline === "string"
+      ? settings.tagline
+      : "One Platform. Endless Communities.";
 
-  openGraph: {
-    title: "NexGen Community",
-    description:
-      "One Platform. Endless Communities. Discover and share communities from around the world.",
-    siteName: "NexGen Community",
-    images: [
-      {
-        url: "https://files.catbox.moe/fdkpf4.jpg",
-        width: 800,
-        height: 800,
-        alt: "NexGen Community Logo",
-      },
+  const description =
+    "Discover and share WhatsApp groups, Telegram channels, Discord communities, AI tools, websites and more — all in one platform.";
+
+  return {
+    title: {
+      default: siteName,
+      template: `%s | ${siteName}`,
+    },
+
+    description,
+    applicationName: siteName,
+
+    keywords: [
+      siteName,
+      "WhatsApp Groups",
+      "Telegram Channels",
+      "Discord Servers",
+      "AI Tools",
+      "Online Communities",
+      "Developer Tools",
+      "Education Communities",
     ],
-    type: "website",
-  },
 
-  twitter: {
-    card: "summary_large_image",
-    title: "NexGen Community",
-    description: "One Platform. Endless Communities.",
-    images: ["https://files.catbox.moe/fdkpf4.jpg"],
-  },
+    authors: [{ name: "Empire Tech Zone" }],
+    creator: "Empire Tech Zone",
+    publisher: siteName,
 
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
+    openGraph: {
+      title: siteName,
+      description: tagline,
+      siteName,
+      images: [
+        {
+          url: "https://files.catbox.moe/fdkpf4.jpg",
+          width: 800,
+          height: 800,
+          alt: `${siteName} Logo`,
+        },
+      ],
+      type: "website",
+    },
+
+    twitter: {
+      card: "summary_large_image",
+      title: siteName,
+      description: tagline,
+      images: ["https://files.catbox.moe/fdkpf4.jpg"],
+    },
+
+    robots: {
       index: true,
       follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+      },
     },
-  },
-};
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
