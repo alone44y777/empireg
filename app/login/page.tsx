@@ -1,157 +1,264 @@
 
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState, FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { LockKeyhole, Mail, ArrowRight } from "lucide-react";
 
 export default function LoginPage() {
+  const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
-  const supabase = createClient();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
+  async function handleLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setLoading(true);
     setError("");
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-
-    if (error) {
-      setError(error.message);
-      setLoading(false);
+    if (!email.trim() || !password) {
+      setError("Please enter your email and password.");
       return;
     }
 
-    router.push("/dashboard");
-    router.refresh();
+    setLoading(true);
+
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (error) {
+        setError(
+          error.message === "Invalid login credentials"
+            ? "Invalid email or password."
+            : error.message
+        );
+        setLoading(false);
+        return;
+      }
+
+      router.replace("/dashboard");
+      router.refresh();
+    } catch {
+      setError("Unable to connect. Please try again.");
+      setLoading(false);
+    }
   }
 
   return (
-    <main style={{
-      minHeight: "100vh",
-      background: "#080b14",
-      color: "white",
-      display: "grid",
-      placeItems: "center",
-      padding: 20
-    }}>
-      <div style={{
-        width: "100%",
-        maxWidth: 430,
-        background: "#121827",
-        border: "1px solid #293248",
-        borderRadius: 22,
-        padding: 30,
-        boxShadow: "0 20px 70px #0008"
-      }}>
-        <div style={{textAlign:"center", marginBottom:28}}>
+    <main
+      style={{
+        minHeight: "100vh",
+        background: "#080b14",
+        color: "#fff",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "24px",
+      }}
+    >
+      <div style={{ width: "100%", maxWidth: "420px" }}>
+        <div style={{ textAlign: "center", marginBottom: "30px" }}>
           <img
             src="https://files.catbox.moe/fdkpf4.jpg"
-            alt="NexGen Logo"
+            alt="NexGen Community"
             style={{
-              width:65, height:65, borderRadius:18,
-              objectFit:"cover", margin:"0 auto 17px"
+              width: "76px",
+              height: "76px",
+              borderRadius: "20px",
+              objectFit: "cover",
+              margin: "0 auto 16px",
+              border: "1px solid #30384d",
             }}
           />
-          <h1 style={{fontSize:27,fontWeight:900}}>
-            Welcome <span style={{color:"#c084fc"}}>Back</span>
+
+          <h1 style={{ fontSize: "29px", fontWeight: 800, margin: 0 }}>
+            NexGen Community
           </h1>
-          <p style={{color:"#929bb0",fontSize:13,marginTop:9}}>
-            Sign in to your NexGen Community account
+
+          <p style={{ color: "#929bb0", marginTop: "9px" }}>
+            One Platform. Endless Communities.
           </p>
         </div>
 
-        <form onSubmit={handleLogin}>
-          <label style={{fontSize:13}}>Email Address</label>
-          <div style={{
-            display:"flex",alignItems:"center",gap:10,
-            background:"#080d19",border:"1px solid #30394d",
-            borderRadius:11,padding:"0 13px",margin:"9px 0 19px"
-          }}>
-            <Mail size={18} color="#a78bfa"/>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={e=>setEmail(e.target.value)}
-              placeholder="Enter your email"
+        <section
+          style={{
+            background: "#111827",
+            border: "1px solid #263247",
+            borderRadius: "20px",
+            padding: "28px",
+          }}
+        >
+          <h2 style={{ fontSize: "23px", margin: "0 0 8px" }}>
+            Welcome Back
+          </h2>
+
+          <p style={{ color: "#929bb0", margin: "0 0 25px", fontSize: "14px" }}>
+            Login to your NexGen account.
+          </p>
+
+          <form onSubmit={handleLogin}>
+            <label style={{ display: "block", marginBottom: "9px" }}>
+              Email Address
+            </label>
+
+            <div style={{ position: "relative", marginBottom: "20px" }}>
+              <Mail
+                size={18}
+                style={{
+                  position: "absolute",
+                  left: "13px",
+                  top: "15px",
+                  color: "#8994aa",
+                }}
+              />
+
+              <input
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Enter your email"
+                style={{
+                  width: "100%",
+                  boxSizing: "border-box",
+                  padding: "14px 14px 14px 42px",
+                  borderRadius: "10px",
+                  border: "1px solid #344158",
+                  background: "#0b1220",
+                  color: "white",
+                  outline: "none",
+                  fontSize: "15px",
+                }}
+              />
+            </div>
+
+            <label style={{ display: "block", marginBottom: "9px" }}>
+              Password
+            </label>
+
+            <div style={{ position: "relative", marginBottom: "12px" }}>
+              <LockKeyhole
+                size={18}
+                style={{
+                  position: "absolute",
+                  left: "13px",
+                  top: "15px",
+                  color: "#8994aa",
+                }}
+              />
+
+              <input
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                style={{
+                  width: "100%",
+                  boxSizing: "border-box",
+                  padding: "14px 14px 14px 42px",
+                  borderRadius: "10px",
+                  border: "1px solid #344158",
+                  background: "#0b1220",
+                  color: "white",
+                  outline: "none",
+                  fontSize: "15px",
+                }}
+              />
+            </div>
+
+            <div style={{ textAlign: "right", marginBottom: "20px" }}>
+              <Link
+                href="/forgot-password"
+                style={{
+                  color: "#c4a7ff",
+                  fontSize: "13px",
+                  textDecoration: "none",
+                }}
+              >
+                Forgot Password?
+              </Link>
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                style={{
+                  background: "#3b1720",
+                  border: "1px solid #71303d",
+                  color: "#ffb6c1",
+                  padding: "12px",
+                  borderRadius: "9px",
+                  fontSize: "13px",
+                  marginBottom: "18px",
+                }}
+              >
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
               style={{
-                width:"100%",padding:"15px 0",background:"transparent",
-                border:0,outline:0,color:"white"
+                width: "100%",
+                padding: "15px",
+                border: "none",
+                borderRadius: "10px",
+                background: loading ? "#51417d" : "#7952d8",
+                color: "white",
+                fontWeight: 700,
+                fontSize: "15px",
+                cursor: loading ? "not-allowed" : "pointer",
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+                gap: "9px",
               }}
-            />
-          </div>
+            >
+              {loading ? "Logging in..." : "Login to Account"}
+              {!loading && <ArrowRight size={18} />}
+            </button>
+          </form>
 
-          <label style={{fontSize:13}}>Password</label>
-          <div style={{
-            display:"flex",alignItems:"center",gap:10,
-            background:"#080d19",border:"1px solid #30394d",
-            borderRadius:11,padding:"0 13px",margin:"9px 0 19px"
-          }}>
-            <LockKeyhole size={18} color="#a78bfa"/>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={e=>setPassword(e.target.value)}
-              placeholder="Enter your password"
-              style={{
-                width:"100%",padding:"15px 0",background:"transparent",
-                border:0,outline:0,color:"white"
-              }}
-            />
-          </div>
-
-          {error && (
-            <p style={{
-              color:"#fb7185",fontSize:13,
-              marginBottom:15,wordBreak:"break-word"
-            }}>
-              {error}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
+          <p
             style={{
-              width:"100%",padding:15,border:0,borderRadius:11,
-              background:"linear-gradient(100deg,#9333ea,#2563eb)",
-              color:"white",fontWeight:800,cursor:"pointer",
-              opacity:loading ? 0.7 : 1
+              textAlign: "center",
+              color: "#929bb0",
+              fontSize: "14px",
+              marginTop: "24px",
             }}
           >
-            {loading ? "Signing in..." : "Login to Account"}
-            {!loading && <ArrowRight size={16} style={{display:"inline",marginLeft:8}}/>}
-          </button>
-        </form>
+            Don't have an account?{" "}
+            <Link
+              href="/register"
+              style={{ color: "#c4a7ff", textDecoration: "none" }}
+            >
+              Create Account
+            </Link>
+          </p>
+        </section>
 
-        <p style={{
-          textAlign:"center",fontSize:13,color:"#929bb0",marginTop:23
-        }}>
-          Don't have an account?{" "}
-          <Link href="/register" style={{color:"#c084fc",fontWeight:700}}>
-            Create Account
-          </Link>
-        </p>
-
-        <div style={{
-          textAlign:"center",fontSize:11,color:"#667085",marginTop:27
-        }}>
+        <p
+          style={{
+            textAlign: "center",
+            color: "#647087",
+            fontSize: "12px",
+            marginTop: "25px",
+          }}
+        >
           POWERED BY EMPIRE TECH ZONE
-        </div>
+        </p>
       </div>
     </main>
   );
-  }
-      
+}
