@@ -5,6 +5,7 @@ import { useEffect, useState, FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { submitListing } from "./actions";
 import { ArrowLeft, Send, Link as LinkIcon } from "lucide-react";
 
 type Category = {
@@ -74,39 +75,35 @@ export default function NewListingPage() {
 
     setLoading(true);
 
-    const { data: authData, error: authError } =
-      await supabase.auth.getUser();
+    try {
+      const result = await submitListing({
+        title: title.trim(),
+        url: validUrl,
+        description: description.trim(),
+        categoryId,
+        thumbnail: thumbnail.trim(),
+      });
 
-    if (authError || !authData.user) {
-      setLoading(false);
-      router.push("/login");
-      return;
-    }
+      setMessage(result.message);
 
-    const { error } = await supabase.from("listings").insert({
-      user_id: authData.user.id,
-      title: title.trim(),
-      url: validUrl,
-      description: description.trim(),
-      category_id: categoryId,
-      image_url: thumbnail.trim() || null,
-      status: "pending",
-    });
+      if (!result.success) {
+        if (result.message === "Please login again.") {
+          router.push("/login");
+        }
+        return;
+      }
 
-    setLoading(false);
-
-    if (error) {
+      setTitle("");
+      setUrl("");
+      setDescription("");
+      setCategoryId("");
+      setThumbnail("");
+    } catch (error) {
       console.error("Listing submission error:", error);
-      setMessage("Submission failed: " + error.message);
-      return;
+      setMessage("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
     }
-
-    setMessage("Your listing has been submitted for review!");
-    setTitle("");
-    setUrl("");
-    setDescription("");
-    setCategoryId("");
-    setThumbnail("");
   }
 
   return (
