@@ -63,6 +63,27 @@ async function writeAdminLog(
   return true;
 }
 
+async function notifyUser(
+  admin: ReturnType<typeof createAdminClient>,
+  userId: string,
+  title: string,
+  message: string
+) {
+  const { error } = await admin.from("notifications").insert({
+    user_id: userId,
+    title,
+    message,
+    is_read: false,
+  });
+
+  if (error) {
+    console.error("User notification insert failed:", error.message);
+    return false;
+  }
+
+  return true;
+}
+
 export async function banUser(formData: FormData) {
   const userId = String(formData.get("user_id") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
@@ -151,14 +172,32 @@ export async function banUser(formData: FormData) {
     }
   );
 
+  const durationText =
+    duration === "permanent"
+      ? "Permanent"
+      : duration === "24h"
+        ? "24 hours"
+        : duration === "7d"
+          ? "7 days"
+          : "30 days";
+
+  const notified = await notifyUser(
+    admin,
+    userId,
+    "Account Suspended",
+    `Your NexGen Community account has been suspended. Reason: ${reason}. Duration: ${durationText}.`
+  );
+
   revalidatePath("/admin/users");
   revalidatePath("/admin");
+  revalidatePath("/dashboard/notifications");
 
   return {
     success: true,
-    message: logged
-      ? "User suspended and activity logged."
-      : "User suspended, but activity log could not be saved.",
+    message:
+      "User suspended successfully." +
+      (!logged ? " Activity log could not be saved." : "") +
+      (!notified ? " Notification could not be saved." : ""),
   };
 }
 
@@ -196,15 +235,24 @@ export async function unbanUser(formData: FormData) {
     }
   );
 
+  const notified = await notifyUser(
+    admin,
+    userId,
+    "Account Reactivated",
+    "Your NexGen Community account has been reactivated by the Admin. You can now access your account again."
+  );
+
   revalidatePath("/admin/users");
   revalidatePath("/admin");
+  revalidatePath("/dashboard/notifications");
 
   return {
     success: true,
-    message: updateError
-      ? "Account reactivated, but suspension history needs attention."
-      : logged
-        ? "User reactivated and activity logged."
-        : "User reactivated, but activity log could not be saved.",
+    message:
+      (updateError
+        ? "Account reactivated, but suspension history needs attention."
+        : "User reactivated successfully.") +
+      (!logged ? " Activity log could not be saved." : "") +
+      (!notified ? " Notification could not be saved." : ""),
   };
 }
